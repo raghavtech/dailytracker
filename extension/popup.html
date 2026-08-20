@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 260px; margin: 0; padding: 14px; color: #1f2430; font-size: 13px;
+    }
+    h1 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+    button {
+      font: inherit; font-weight: 600; cursor: pointer; border: 1px solid transparent;
+      border-radius: 8px; padding: 8px 10px; background: #4f46e5; color: #fff; width: 100%;
+    }
+    button:hover { background: #4338ca; }
+    button.secondary { background: #f0f2f7; color: #1f2430; border-color: #e2e5ed; }
+    label { display: block; font-size: 11px; color: #6b7280; font-weight: 600;
+            text-transform: uppercase; letter-spacing: .03em; margin: 12px 0 4px; }
+    input { font: inherit; width: 100%; box-sizing: border-box; padding: 7px 8px;
+            border: 1px solid #e2e5ed; border-radius: 8px; }
+    .row { display: flex; gap: 6px; margin-top: 6px; }
+    .row button { width: auto; flex: 1; }
+    #status { margin-top: 10px; min-height: 16px; font-size: 12px; }
+    .ok { color: #16a34a; } .err { color: #dc2626; }
+    .hint { color: #6b7280; font-size: 11px; margin-top: 10px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <h1>◈ Save to DailyTracker</h1>
+
+  <button id="saveTab">Save current tab</button>
+  <div class="row">
+    <button id="saveTabFav" class="secondary">★ Save as favorite</button>
+  </div>
+
+  <label for="backendUrl">Backend URL</label>
+  <input id="backendUrl" type="text" placeholder="http://localhost:8080">
+
+  <label for="apiToken">API token</label>
+  <input id="apiToken" type="password" placeholder="Paste from DailyTracker → Profile">
+
+  <div class="row">
+    <button id="saveSettings" class="secondary">Save settings</button>
+  </div>
+
+  <div id="status"></div>
+  <div class="hint">Get your API token from DailyTracker → Profile so saves land under
+    your account. Right-click any page or link to save it without opening this popup.
+    The DailyTracker server must be running.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

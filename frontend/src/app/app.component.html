@@ -1,0 +1,51 @@
+<div class="layout" [class.no-sidebar]="!user()">
+  <aside class="sidebar" *ngIf="user() as u">
+    <div class="brand">
+      <span class="brand-mark">◈</span>
+      <span class="brand-name">DailyTracker</span>
+    </div>
+    <nav>
+      <a *ngFor="let item of nav()"
+         [routerLink]="item.path"
+         routerLinkActive="active">
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span>{{ item.label }}</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="user-menu" routerLink="/profile" routerLinkActive="active">
+        <span class="avatar">
+          <img *ngIf="u.avatarUrl" [src]="u.avatarUrl" alt="">
+          <span *ngIf="!u.avatarUrl">{{ u.displayName.charAt(0).toUpperCase() }}</span>
+        </span>
+        <span class="user-name">{{ u.displayName }}</span>
+      </a>
+      <button class="logout" (click)="logout()">Log out</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <!-- Global upload progress / result, visible on any page while signed in -->
+    <div class="upload-toast" *ngIf="user() && upload.status() !== 'idle'"
+         [class.ok]="upload.status() === 'success'" [class.err]="upload.status() === 'error'">
+      <div class="upload-toast-row">
+        <span *ngIf="upload.status() === 'uploading'">Uploading photos… {{ upload.done() }} of {{ upload.total() }}</span>
+        <span *ngIf="upload.status() !== 'uploading'">{{ upload.message() }}</span>
+        <button *ngIf="upload.status() !== 'uploading'" class="toast-x" (click)="upload.dismiss()" aria-label="Dismiss">✕</button>
+      </div>
+      <div class="progress" *ngIf="upload.status() === 'uploading'"><span [style.width.%]="upload.percent()"></span></div>
+    </div>
+
+    <div class="upload-toast" *ngIf="user() && videoUpload.status() !== 'idle'"
+         [class.ok]="videoUpload.status() === 'success'" [class.err]="videoUpload.status() === 'error'">
+      <div class="upload-toast-row">
+        <span *ngIf="videoUpload.status() === 'uploading'">Uploading videos… {{ videoUpload.done() }} of {{ videoUpload.total() }}</span>
+        <span *ngIf="videoUpload.status() !== 'uploading'">{{ videoUpload.message() }}</span>
+        <button *ngIf="videoUpload.status() !== 'uploading'" class="toast-x" (click)="videoUpload.dismiss()" aria-label="Dismiss">✕</button>
+      </div>
+      <div class="progress" *ngIf="videoUpload.status() === 'uploading'"><span [style.width.%]="videoUpload.percent()"></span></div>
+    </div>
+
+    <router-outlet></router-outlet>
+  </main>
+</div>

@@ -1,0 +1,16 @@
+# ===== Backend =====
+backend/target/
+backend/data/
+*.db
+*.db-journal
+
+# ===== Frontend =====
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# ===== Editors / OS =====
+.DS_Store
+.idea/
+.vscode/
+*.iml
