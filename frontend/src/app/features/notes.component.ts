@@ -23,17 +23,22 @@ import { Note } from '../core/models';
 
   <div *ngIf="items.length === 0" class="empty">No notes yet.</div>
 
-  <div class="grid">
-    <div *ngFor="let n of items" class="card">
-      <div class="row-between"><strong>{{ n.title }}</strong>
-        <div>
-          <button class="ghost" (click)="edit(n)">Edit</button>
-          <button class="danger" (click)="remove(n)">Delete</button>
-        </div>
+  <div class="list" *ngIf="items.length">
+    <div *ngFor="let n of items" class="list-item">
+      <div class="list-row" (click)="toggle(n)">
+        <span class="list-caret" [class.open]="isOpen(n)">▶</span>
+        <span class="list-title">{{ n.title }}</span>
+        <span class="list-tags"><span *ngFor="let tag of tags(n)" class="tag">{{ tag }}</span></span>
+        <span class="list-meta">{{ n.updatedAt | date:'mediumDate' }}</span>
+        <span class="list-actions">
+          <button class="ghost" (click)="edit(n); $event.stopPropagation()">Edit</button>
+          <button class="danger" (click)="remove(n); $event.stopPropagation()">Delete</button>
+        </span>
       </div>
-      <p *ngIf="n.content" class="small mt" style="white-space:pre-wrap;">{{ n.content }}</p>
-      <div class="mt"><span *ngFor="let tag of tags(n)" class="tag">{{ tag }}</span></div>
-      <div class="small muted mt">Updated {{ n.updatedAt | date:'medium' }}</div>
+      <div class="list-body" *ngIf="isOpen(n)">
+        <pre *ngIf="n.content; else noBody">{{ n.content }}</pre>
+        <ng-template #noBody><p class="small muted mt">No content.</p></ng-template>
+      </div>
     </div>
   </div>
   `,
@@ -44,11 +49,14 @@ export class NotesComponent implements OnInit {
   items: Note[] = [];
   draft: Note = this.blank();
   editingId: number | null = null;
+  expanded = new Set<number>();
 
   ngOnInit() { this.load(); }
   blank(): Note { return { title: '', content: '' }; }
   load() { this.api.notes.list().subscribe(d => this.items = d); }
   tags(n: Note) { return (n.tags || '').split(',').map(t => t.trim()).filter(Boolean); }
+  isOpen(n: Note) { return this.expanded.has(n.id!); }
+  toggle(n: Note) { this.isOpen(n) ? this.expanded.delete(n.id!) : this.expanded.add(n.id!); }
   edit(n: Note) { this.editingId = n.id!; this.draft = { ...n }; }
   cancelEdit() { this.editingId = null; this.draft = this.blank(); }
   save() {

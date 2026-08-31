@@ -24,33 +24,40 @@ import { MemoryItem } from '../core/models';
 
   <div *ngIf="items.length === 0" class="empty">Nothing stored yet.</div>
 
-  <div class="grid">
-    <div *ngFor="let m of items" class="card" [class.pinned]="m.pinned">
-      <div class="row-between">
-        <strong>{{ m.pinned ? '📌 ' : '' }}{{ m.title }}</strong>
-        <button class="ghost" (click)="togglePin(m)">{{ m.pinned ? 'Unpin' : 'Pin' }}</button>
+  <div class="list" *ngIf="items.length">
+    <div *ngFor="let m of items" class="list-item">
+      <div class="list-row" (click)="toggle(m)">
+        <span class="list-caret" [class.open]="isOpen(m)">▶</span>
+        <span class="list-title">{{ m.pinned ? '📌 ' : '' }}{{ m.title }}</span>
+        <span class="list-tags"><span *ngFor="let tag of tags(m)" class="tag">{{ tag }}</span></span>
+        <span class="list-actions">
+          <button class="ghost" (click)="togglePin(m); $event.stopPropagation()">{{ m.pinned ? 'Unpin' : 'Pin' }}</button>
+          <button class="ghost" (click)="edit(m); $event.stopPropagation()">Edit</button>
+          <button class="danger" (click)="remove(m); $event.stopPropagation()">Delete</button>
+        </span>
       </div>
-      <p *ngIf="m.content" class="small mt">{{ m.content }}</p>
-      <div class="mt"><span *ngFor="let tag of tags(m)" class="tag">{{ tag }}</span></div>
-      <div class="mt">
-        <button class="ghost" (click)="edit(m)">Edit</button>
-        <button class="danger" (click)="remove(m)">Delete</button>
+      <div class="list-body" *ngIf="isOpen(m)">
+        <pre *ngIf="m.content; else noBody">{{ m.content }}</pre>
+        <ng-template #noBody><p class="small muted mt">No details.</p></ng-template>
       </div>
     </div>
   </div>
   `,
-  styles: [`.pinned{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}.tag{margin-right:.3rem}`]
+  styles: [`.tag{margin-right:.3rem}`]
 })
 export class MemoriesComponent implements OnInit {
   private api = inject(ApiService);
   items: MemoryItem[] = [];
   draft: MemoryItem = this.blank();
   editingId: number | null = null;
+  expanded = new Set<number>();
 
   ngOnInit() { this.load(); }
   blank(): MemoryItem { return { title: '', content: '', pinned: false }; }
   load() { this.api.memories.list().subscribe(d => this.items = d); }
   tags(m: MemoryItem) { return (m.tags || '').split(',').map(t => t.trim()).filter(Boolean); }
+  isOpen(m: MemoryItem) { return this.expanded.has(m.id!); }
+  toggle(m: MemoryItem) { this.isOpen(m) ? this.expanded.delete(m.id!) : this.expanded.add(m.id!); }
   edit(m: MemoryItem) { this.editingId = m.id!; this.draft = { ...m }; }
   cancelEdit() { this.editingId = null; this.draft = this.blank(); }
   save() {

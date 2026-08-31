@@ -14,3 +14,7 @@ frontend/.angular/
 .idea/
 .vscode/
 *.iml
+
+# ===== Runtime artifacts =====
+backend/app.log
+backend/app.pid

@@ -127,3 +127,59 @@ button.ghost:hover { background: rgba(79, 70, 229, 0.08); }
 /* ----- Progress bar ----- */
 .progress { background: var(--surface-alt); border-radius: 999px; height: 8px; overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--primary); }
+
+/* ----- Compact list (notes, memory store) ----- */
+.list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.list-item + .list-item { border-top: 1px solid var(--border); }
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+}
+.list-row:hover { background: var(--surface-alt); }
+.list-caret {
+  flex: 0 0 auto;
+  width: 1rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  transition: transform 0.15s ease;
+}
+.list-caret.open { transform: rotate(90deg); }
+.list-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-tags { flex: 0 0 auto; display: flex; gap: 0.25rem; }
+.list-meta { flex: 0 0 auto; font-size: 0.75rem; color: var(--text-muted); }
+.list-actions { flex: 0 0 auto; display: flex; gap: 0.15rem; }
+.list-body {
+  padding: 0 0.75rem 0.75rem 2.25rem;
+  border-top: 1px dashed var(--border);
+}
+.list-body pre {
+  margin: 0.6rem 0 0;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--surface-alt);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .list-meta, .list-tags { display: none; }
+}
