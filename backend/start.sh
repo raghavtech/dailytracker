@@ -18,6 +18,7 @@ export DT_FILES_PATH="$DATA_DIR/files"
 export DT_PICTURES_PATH="$DATA_DIR/pictures"
 export DT_AVATARS_PATH="$DATA_DIR/avatars"
 export DT_VIDEOS_PATH="$DATA_DIR/videos"
+export DT_TTS_DIR="$DATA_DIR/tts"
 
 if [ ! -f "$JAR" ]; then
   echo "Jar not found: $JAR" >&2

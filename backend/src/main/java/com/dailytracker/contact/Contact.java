@@ -1,8 +1,12 @@
 package com.dailytracker.contact;
 
+import com.dailytracker.brain.BrainSource;
+import com.dailytracker.brain.BrainSourceListener;
+import com.dailytracker.brain.BrainSourceType;
 import com.dailytracker.common.OwnedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,8 +15,9 @@ import jakarta.validation.constraints.NotBlank;
  * A personal or professional contact / connection.
  */
 @Entity
+@EntityListeners(BrainSourceListener.class)
 @Table(name = "contacts")
-public class Contact extends OwnedEntity {
+public class Contact extends OwnedEntity implements BrainSource {
 
     @NotBlank
     private String name;
@@ -98,4 +103,23 @@ public class Contact extends OwnedEntity {
     public void setNotes(String notes) {
         this.notes = notes;
     }
+
+    // ----- Second Brain -----
+    @Override
+    public BrainSourceType brainType() { return BrainSourceType.CONTACT; }
+
+    @Override
+    public String brainTitle() { return name; }
+
+    @Override
+    public String brainText() {
+        String who = BrainSource.join(role, company == null ? null : "at " + company).replace("\n\nat ", " at ");
+        return BrainSource.join(who, relationship, notes);
+    }
+
+    @Override
+    public String brainTags() { return tags; }
+
+    @Override
+    public double brainSalience() { return 0.45; }
 }

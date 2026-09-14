@@ -24,7 +24,7 @@
     </div>
   </aside>
 
-  <main class="content">
+  <main class="content" [class.full-bleed]="fullBleed()">
     <!-- Global upload progress / result, visible on any page while signed in -->
     <div class="upload-toast" *ngIf="user() && upload.status() !== 'idle'"
          [class.ok]="upload.status() === 'success'" [class.err]="upload.status() === 'error'">

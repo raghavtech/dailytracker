@@ -15,6 +15,7 @@ export const routes: Routes = [
   { path: 'articles', redirectTo: 'bookmarks', pathMatch: 'full' },
   { path: 'todos', canActivate: [authGuard], loadComponent: () => import('./features/todos.component').then(m => m.TodosComponent) },
   { path: 'goals', canActivate: [authGuard], loadComponent: () => import('./features/goals.component').then(m => m.GoalsComponent) },
+  { path: 'brain', canActivate: [authGuard], loadComponent: () => import('./features/brain/brain.component').then(m => m.BrainComponent) },
   { path: 'memories', canActivate: [authGuard], loadComponent: () => import('./features/memories.component').then(m => m.MemoriesComponent) },
   { path: 'notes', canActivate: [authGuard], loadComponent: () => import('./features/notes.component').then(m => m.NotesComponent) },
   { path: 'quotes', canActivate: [authGuard], loadComponent: () => import('./features/quotes.component').then(m => m.QuotesComponent) },

@@ -1,6 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { UploadService } from './core/upload.service';
 import { VideoUploadService } from './core/video-upload.service';
@@ -22,18 +24,24 @@ export class AppComponent {
 
   readonly user = this.auth.user;
 
+  /** Immersive pages (the Second Brain) use the full content area with no padding or max width. */
+  readonly fullBleed = toSignal(this.router.events.pipe(
+    filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+    map(e => e.urlAfterRedirects.startsWith('/brain'))), { initialValue: false });
+
   /** Sidebar links; the Admin entry only appears for administrators. */
   readonly nav = computed<NavItem[]>(() =>
     this.auth.isAdmin() ? [...this.baseNav, { path: '/admin', label: 'Admin', icon: '🛡️' }] : this.baseNav);
 
   private baseNav: NavItem[] = [
     { path: '/dashboard', label: 'Dashboard', icon: '🏠' },
+    { path: '/brain', label: 'Second Brain', icon: '🧠' },
     { path: '/calendar', label: 'Calendar', icon: '📅' },
     { path: '/activities', label: 'Activities', icon: '📆' },
     { path: '/bookmarks', label: 'Bookmarks', icon: '🔖' },
     { path: '/todos', label: 'To-Dos', icon: '✅' },
     { path: '/goals', label: 'Goals', icon: '🎯' },
-    { path: '/memories', label: 'Memory Store', icon: '🧠' },
+    { path: '/memories', label: 'Memory Store', icon: '📌' },
     { path: '/notes', label: 'Notes', icon: '📝' },
     { path: '/quotes', label: 'Quotes', icon: '💬' },
     { path: '/pictures', label: 'Pictures', icon: '🖼️' },
