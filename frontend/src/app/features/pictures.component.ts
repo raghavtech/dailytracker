@@ -146,11 +146,32 @@ const PAGE_SIZE = 10;
   </ng-container>
 
   <!-- Full-size viewer with prev/next + inline caption edit -->
-  <div class="lightbox" *ngIf="viewing() as v" (click)="closeView()">
+  <div class="lightbox" *ngIf="viewing() as v" (click)="backdropClick()">
     <button class="lightbox-close" (click)="closeView()" aria-label="Close">✕</button>
-    <button class="nav prev" *ngIf="items.length > 1" (click)="prev($event)" aria-label="Previous">‹</button>
-    <img [src]="api.pictureRawUrl(v.id!)" [alt]="v.caption || v.originalName" (click)="$event.stopPropagation()">
-    <button class="nav next" *ngIf="items.length > 1" (click)="next($event)" aria-label="Next">›</button>
+    <button class="nav prev" *ngIf="items.length > 1 && zoom === 1" (click)="prev($event)" aria-label="Previous">‹</button>
+
+    <div class="stage" [class.zoomed]="zoom > 1"
+         (click)="$event.stopPropagation()"
+         (dblclick)="onDblClick($event)"
+         (wheel)="onWheel($event)"
+         (pointerdown)="onPointerDown($event)"
+         (pointermove)="onPointerMove($event)"
+         (pointerup)="onPointerUp($event)"
+         (pointercancel)="onPointerUp($event)">
+      <img [src]="api.pictureRawUrl(v.id!)" [alt]="v.caption || v.originalName"
+           [style.transform]="transform()" draggable="false">
+    </div>
+
+    <button class="nav next" *ngIf="items.length > 1 && zoom === 1" (click)="next($event)" aria-label="Next">›</button>
+
+    <div class="zoom-bar" (click)="$event.stopPropagation()">
+      <button class="zbtn" (click)="zoomBy(1 / ZOOM_STEP)" [disabled]="zoom <= MIN_ZOOM" title="Zoom out (−)">−</button>
+      <button class="zbtn wide" (click)="resetZoom()" title="Reset zoom (0)">{{ zoomPct() }}%</button>
+      <button class="zbtn" (click)="zoomBy(ZOOM_STEP)" [disabled]="zoom >= MAX_ZOOM" title="Zoom in (+)">+</button>
+      <span class="zsep"></span>
+      <button class="zbtn" [class.on]="slowZoom" (click)="toggleSlowZoom()"
+              [title]="slowZoom ? 'Stop slow zoom (space)' : 'Play slow zoom (space)'">{{ slowZoom ? '⏸' : '▶' }}</button>
+    </div>
     <div class="lightbox-caption" (click)="$event.stopPropagation()">
       <ng-container *ngIf="!editingDetails">
         <span *ngIf="v.caption || v.originalName">{{ v.caption || v.originalName }}</span>
@@ -193,17 +214,30 @@ const PAGE_SIZE = 10;
       border-radius:var(--radius);padding:.6rem .8rem;margin-bottom:1rem;display:flex;flex-direction:column;gap:.4rem}
     .lightbox{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.85);
       display:flex;align-items:center;justify-content:center;padding:2rem;cursor:zoom-out}
-    .lightbox img{max-width:82vw;max-height:82vh;object-fit:contain;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5);cursor:default}
-    .lightbox-caption{position:fixed;bottom:1.1rem;left:0;right:0;color:#fff;text-align:center;font-size:.95rem;
+    .stage{position:relative;z-index:1;line-height:0;touch-action:none;cursor:zoom-in}
+    .stage.zoomed{cursor:grab}
+    .stage.zoomed:active{cursor:grabbing}
+    .lightbox img{max-width:82vw;max-height:82vh;object-fit:contain;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5);
+      transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+    .zoom-bar{position:fixed;bottom:3.4rem;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:.2rem;
+      background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:.25rem}
+    .zbtn{border:none;background:transparent;color:#fff;font-size:1.1rem;line-height:1;width:34px;height:30px;
+      border-radius:999px;cursor:pointer}
+    .zbtn.wide{width:auto;min-width:56px;padding:0 .6rem;font-size:.8rem;font-variant-numeric:tabular-nums}
+    .zbtn:hover:not(:disabled){background:rgba(255,255,255,.2)}
+    .zbtn:disabled{opacity:.4;cursor:default}
+    .zbtn.on{background:rgba(255,255,255,.3)}
+    .zsep{width:1px;background:rgba(255,255,255,.25);margin:.2rem .15rem}
+    .lightbox-caption{position:fixed;z-index:3;bottom:1.1rem;left:0;right:0;color:#fff;text-align:center;font-size:.95rem;
       display:flex;gap:.5rem;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 1rem}
     .counter{opacity:.75}
     .ghost.light{color:#fff;border:1px solid rgba(255,255,255,.4);background:transparent}
     .details-edit{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
     .details-edit input{width:180px}
-    .lightbox-close{position:fixed;top:1rem;right:1.25rem;width:40px;height:40px;border-radius:50%;
+    .lightbox-close{position:fixed;z-index:3;top:1rem;right:1.25rem;width:40px;height:40px;border-radius:50%;
       border:none;background:rgba(255,255,255,.15);color:#fff;font-size:1.1rem;cursor:pointer}
     .lightbox-close:hover{background:rgba(255,255,255,.3)}
-    .nav{position:fixed;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;
+    .nav{position:fixed;z-index:3;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;
       border:none;background:rgba(255,255,255,.15);color:#fff;font-size:2rem;line-height:1;cursor:pointer}
     .nav:hover{background:rgba(255,255,255,.3)}
     .nav.prev{left:1rem}.nav.next{right:1rem}
@@ -255,6 +289,28 @@ export class PicturesComponent implements OnInit, OnDestroy {
   editingDetails = false;
   editDraft: Picture = {};
 
+  // zoom / pan inside the lightbox
+  readonly MIN_ZOOM = 1;
+  readonly MAX_ZOOM = 8;
+  readonly ZOOM_STEP = 1.4;
+  zoom = 1;
+  panX = 0;
+  panY = 0;
+  private stageEl: HTMLElement | null = null;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private panStart: { x: number; y: number; panX: number; panY: number } | null = null;
+  private pinchStart: { dist: number; zoom: number } | null = null;
+  private panMoved = false;
+  private lastPanEnd = 0;
+
+  // slow auto-zoom ("play"): drifts in to SLOW_ZOOM_TARGET, back out, and repeats
+  slowZoom = false;
+  private readonly SLOW_ZOOM_TARGET = 3;
+  private readonly SLOW_ZOOM_RATE = 0.07; // e-folds per second — ~16s for a full pass
+  private slowDir: 1 | -1 = 1;
+  private rafId = 0;
+  private lastFrame = 0;
+
   ngOnInit() {
     this.loadOverview();
     this.resumeRunningJobs();
@@ -264,7 +320,7 @@ export class PicturesComponent implements OnInit, OnDestroy {
       if (this.view === 'grid') this.go(0);
     });
   }
-  ngOnDestroy() { this.jobSub?.unsubscribe(); this.uploadDoneSub?.unsubscribe(); }
+  ngOnDestroy() { this.jobSub?.unsubscribe(); this.uploadDoneSub?.unsubscribe(); this.stopSlowZoom(); }
 
   loadOverview() { this.api.pictureOverview().subscribe(o => this.overview = o); }
 
@@ -426,8 +482,8 @@ export class PicturesComponent implements OnInit, OnDestroy {
   // ----- lightbox + details edit -----
   split(v?: string) { return (v || '').split(',').map(t => t.trim()).filter(Boolean); }
   viewing(): Picture | null { return this.viewingIndex == null ? null : this.items[this.viewingIndex] ?? null; }
-  open(i: number) { this.viewingIndex = i; this.editingDetails = false; }
-  closeView() { this.viewingIndex = null; this.editingDetails = false; }
+  open(i: number) { this.viewingIndex = i; this.editingDetails = false; this.resetZoom(); }
+  closeView() { this.viewingIndex = null; this.editingDetails = false; this.resetZoom(); }
   startDetails(p: Picture) { this.editingDetails = true; this.editDraft = { caption: p.caption, tags: p.tags }; }
   saveDetails(p: Picture) {
     this.api.updatePicture(p.id!, { ...p, caption: this.editDraft.caption, tags: this.editDraft.tags })
@@ -441,12 +497,175 @@ export class PicturesComponent implements OnInit, OnDestroy {
     if (this.viewingIndex == null || this.items.length === 0) return;
     this.viewingIndex = (this.viewingIndex + 1) % this.items.length;
     this.editingDetails = false;
+    this.resetZoom();
   }
   prev(e?: Event) {
     e?.stopPropagation();
     if (this.viewingIndex == null || this.items.length === 0) return;
     this.viewingIndex = (this.viewingIndex - 1 + this.items.length) % this.items.length;
     this.editingDetails = false;
+    this.resetZoom();
+  }
+
+  // ----- zoom & pan -----
+  transform(): string { return `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`; }
+  zoomPct(): number { return Math.round(this.zoom * 100); }
+  resetZoom() { this.stopSlowZoom(); this.zoom = 1; this.panX = 0; this.panY = 0; this.panStart = null; this.pinchStart = null; this.pointers.clear(); }
+
+  /** Zoom by a factor around the middle of the image. */
+  zoomBy(factor: number) { this.stopSlowZoom(); this.zoomTo(this.zoom * factor); }
+
+  /**
+   * Zoom to an absolute level, keeping the screen point (cx, cy) pinned in place.
+   * Without a point, the image centre stays put.
+   */
+  private zoomTo(target: number, cx?: number, cy?: number) {
+    const z = Math.min(this.MAX_ZOOM, Math.max(this.MIN_ZOOM, target));
+    if (z === this.zoom) return;
+    const rect = this.stageEl?.getBoundingClientRect();
+    if (rect && cx != null && cy != null) {
+      // Offset of the cursor from the untransformed image centre.
+      const ox = cx - (rect.left + rect.width / 2);
+      const oy = cy - (rect.top + rect.height / 2);
+      this.panX = ox - (z / this.zoom) * (ox - this.panX);
+      this.panY = oy - (z / this.zoom) * (oy - this.panY);
+    } else {
+      this.panX *= z / this.zoom;
+      this.panY *= z / this.zoom;
+    }
+    this.zoom = z;
+    this.clampPan();
+  }
+
+  /** Keep the image covering at least the space it occupied unzoomed. */
+  private clampPan() {
+    if (this.zoom <= 1) { this.panX = 0; this.panY = 0; return; }
+    const rect = this.stageEl?.getBoundingClientRect();
+    if (!rect) return;
+    const maxX = (rect.width * this.zoom - rect.width) / 2;
+    const maxY = (rect.height * this.zoom - rect.height) / 2;
+    this.panX = Math.min(maxX, Math.max(-maxX, this.panX));
+    this.panY = Math.min(maxY, Math.max(-maxY, this.panY));
+  }
+
+  onWheel(e: WheelEvent) {
+    e.preventDefault();
+    this.stopSlowZoom();
+    this.stageEl = e.currentTarget as HTMLElement;
+    // deltaMode 1 = lines, 0 = pixels.
+    const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
+    this.zoomTo(this.zoom * factor, e.clientX, e.clientY);
+  }
+
+  onDblClick(e: MouseEvent) {
+    e.preventDefault();
+    this.stopSlowZoom();
+    this.stageEl = e.currentTarget as HTMLElement;
+    if (this.zoom > 1) this.resetZoom();
+    else this.zoomTo(2.5, e.clientX, e.clientY);
+  }
+
+  onPointerDown(e: PointerEvent) {
+    this.stopSlowZoom();
+    this.stageEl = e.currentTarget as HTMLElement;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.stageEl.setPointerCapture?.(e.pointerId);
+    if (this.pointers.size === 2) {
+      this.panStart = null;
+      this.pinchStart = { dist: this.pointerDist(), zoom: this.zoom };
+    } else if (this.pointers.size === 1 && this.zoom > 1) {
+      this.panStart = { x: e.clientX, y: e.clientY, panX: this.panX, panY: this.panY };
+      this.panMoved = false;
+    }
+  }
+
+  onPointerMove(e: PointerEvent) {
+    if (!this.pointers.has(e.pointerId)) return;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.pointers.size >= 2 && this.pinchStart) {
+      e.preventDefault();
+      const dist = this.pointerDist();
+      if (dist > 0) {
+        const mid = this.pointerMid();
+        this.zoomTo(this.pinchStart.zoom * (dist / this.pinchStart.dist), mid.x, mid.y);
+      }
+      return;
+    }
+
+    if (this.panStart) {
+      e.preventDefault();
+      const dx = e.clientX - this.panStart.x;
+      const dy = e.clientY - this.panStart.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) this.panMoved = true;
+      this.panX = this.panStart.panX + dx;
+      this.panY = this.panStart.panY + dy;
+      this.clampPan();
+    }
+  }
+
+  onPointerUp(e: PointerEvent) {
+    this.pointers.delete(e.pointerId);
+    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+    if (this.pointers.size < 2) this.pinchStart = null;
+    if (this.pointers.size === 0) {
+      this.panStart = null;
+      if (this.panMoved) { this.lastPanEnd = Date.now(); this.panMoved = false; }
+    }
+  }
+
+  private pointerDist(): number {
+    const [a, b] = [...this.pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  private pointerMid(): { x: number; y: number } {
+    const [a, b] = [...this.pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
+  // ----- slow auto-zoom -----
+  toggleSlowZoom() { this.slowZoom ? this.stopSlowZoom() : this.startSlowZoom(); }
+
+  startSlowZoom() {
+    this.stopSlowZoom();
+    // Zoom in from wherever we are; if we are already at the far end, drift back out.
+    this.slowDir = this.zoom >= this.SLOW_ZOOM_TARGET ? -1 : 1;
+    this.slowZoom = true;
+    this.lastFrame = performance.now();
+    this.rafId = requestAnimationFrame(t => this.slowZoomFrame(t));
+  }
+
+  stopSlowZoom() {
+    this.slowZoom = false;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+  }
+
+  private slowZoomFrame(t: number) {
+    if (!this.slowZoom) return;
+    const dt = Math.min(0.1, (t - this.lastFrame) / 1000); // cap after a background tab stall
+    this.lastFrame = t;
+    let next = this.zoom * Math.exp(this.slowDir * this.SLOW_ZOOM_RATE * dt);
+    if (next >= this.SLOW_ZOOM_TARGET) { next = this.SLOW_ZOOM_TARGET; this.slowDir = -1; }
+    else if (next <= 1) { next = 1; this.slowDir = 1; }
+    this.zoomTo(next);
+    this.rafId = requestAnimationFrame(n => this.slowZoomFrame(n));
+  }
+
+  /** Clicking the backdrop closes — unless the click is the tail end of a pan. */
+  backdropClick() {
+    if (Date.now() - this.lastPanEnd < 300) return; // the click that ends a pan must not close
+    this.closeView();
+  }
+
+  @HostListener('document:keydown', ['$event']) onZoomKeys(e: KeyboardEvent) {
+    if (this.viewingIndex == null || this.editingDetails) return;
+    const tag = (e.target as HTMLElement | null)?.tagName || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); this.zoomBy(this.ZOOM_STEP); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); this.zoomBy(1 / this.ZOOM_STEP); }
+    else if (e.key === '0') { e.preventDefault(); this.resetZoom(); }
+    else if (e.key === ' ') { e.preventDefault(); this.toggleSlowZoom(); }
   }
 
   @HostListener('document:keydown.escape') onEscape() { this.closeView(); }
