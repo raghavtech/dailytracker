@@ -72,6 +72,7 @@ export class BrainService {
           if (event === 'sources') on.sources(payload);
           else if (event === 'delta') on.delta(payload.text);
           else if (event === 'done') on.done(payload.answer, payload.byModel);
+          else if (event === 'learned') on.learned?.(payload);
           else if (event === 'error') on.error(payload.message);
         }
       }

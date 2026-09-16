@@ -5,6 +5,7 @@ declare module '@met4citizen/talkinghead/modules/talkinghead.mjs' {
     audioCtx: AudioContext;
     lipsync: Record<string, unknown>;
     showAvatar(avatar: Record<string, unknown>, onprogress?: (e: ProgressEvent) => void): Promise<void>;
+    setMixerGain(speech: number, background?: number, fadeSecs?: number): void;
     speakAudio(r: { audio?: AudioBuffer; words: string[]; wtimes: number[]; wdurations: number[] }, opt?: Record<string, unknown>): void;
     speakMarker(onmarker: () => void): void;
     stopSpeaking(): void;

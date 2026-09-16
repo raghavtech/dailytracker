@@ -50,6 +50,8 @@ public class BrainService {
     private final LlmService llm;
     private final SelfService self;
     private final BrainLog brainLog;
+    private final ConversationLearner learner;
+    private final Executor chatExecutor;
     private final Executor brainExecutor;
     private final NoteRepository notes;
     private final MemoryItemRepository memories;
@@ -65,7 +67,8 @@ public class BrainService {
                         DreamService dreams, LlmService llm, SelfService self, BrainLog brainLog,
                         @Qualifier("brainExecutor") Executor brainExecutor, NoteRepository notes,
                         MemoryItemRepository memories, ArticleRepository articles, GoalRepository goals,
-                        TodoRepository todos, ContactRepository contacts) {
+                        TodoRepository todos, ContactRepository contacts, ConversationLearner learner,
+                        @Qualifier("chatExecutor") Executor chatExecutor) {
         this.thoughts = thoughts;
         this.synapses = synapses;
         this.regions = regions;
@@ -90,6 +93,8 @@ public class BrainService {
         this.goals = goals;
         this.todos = todos;
         this.contacts = contacts;
+        this.learner = learner;
+        this.chatExecutor = chatExecutor;
     }
 
     // ----- Views -----
@@ -454,6 +459,7 @@ public class BrainService {
                 .filter(t -> cited.contains(t.getId()) || cited.isEmpty())
                 .sorted(Comparator.comparing((Thought t) -> !cited.contains(t.getId())))
                 .map(t -> focus(t, cited.contains(t.getId()) ? 1 : 0)).toList();
+        chatExecutor.execute(() -> learner.learn(me, req.question(), answer.answer()));
         return new AskResponse(answer.answer(), true, sources);
     }
 
@@ -464,6 +470,10 @@ public class BrainService {
         void delta(String text);
 
         void done(String answer, boolean byModel);
+
+        /** What the exchange taught the brain — sent after the answer, so the sky can grow. */
+        default void learned(ConversationLearner.Learned learned) {
+        }
     }
 
     /** Like {@link #ask} but streams the answer, so speech can begin with the first sentence. */
@@ -477,7 +487,10 @@ public class BrainService {
             return;
         }
         String answer = llm.stream(g.settings(), CONVERSE, g.prompt(), sink::delta);
-        sink.done(answer.trim(), true);
+        String full = answer.trim();
+        sink.done(full, true);
+        ConversationLearner.Learned learned = learner.learn(me, req.question(), full);
+        if (!learned.isEmpty()) sink.learned(learned);
     }
 
     /** Spoken-style answers for the basics when no model is enabled. */
@@ -502,7 +515,8 @@ public class BrainService {
         BrainSettings s = settings.get(me.getId());
         List<String> models = llm.ollamaModels();
         return new SettingsDto(s.getProvider(), s.getClaudeApiKey() != null && !s.getClaudeApiKey().isBlank(),
-                llm.serverKeyAvailable(), llm.claudeModel(), llm.ollamaModel(s), models == null ? List.of() : models, models != null);
+                llm.serverKeyAvailable(), llm.claudeModel(), llm.ollamaModel(s), models == null ? List.of() : models, models != null,
+                s.getAvatarId(), s.getVoiceId(), s.getVoiceSpeed(), s.getVoiceVolume(), s.getVoiceReplies());
     }
 
     public SettingsDto updateSettings(User me, SettingsUpdate req) {
@@ -511,6 +525,12 @@ public class BrainService {
         if (Boolean.TRUE.equals(req.clearApiKey())) s.setClaudeApiKey(null);
         else if (req.claudeApiKey() != null && !req.claudeApiKey().isBlank()) s.setClaudeApiKey(req.claudeApiKey().trim());
         if (req.ollamaModel() != null && !req.ollamaModel().isBlank()) s.setOllamaModel(req.ollamaModel().trim());
+        // How the brain speaks follows the person to whichever device they sign in on.
+        if (req.avatarId() != null && !req.avatarId().isBlank()) s.setAvatarId(req.avatarId().trim());
+        if (req.voiceId() != null && !req.voiceId().isBlank()) s.setVoiceId(req.voiceId().trim());
+        if (req.voiceSpeed() != null) s.setVoiceSpeed(clamp(req.voiceSpeed(), 0.5, 2.0));
+        if (req.voiceVolume() != null) s.setVoiceVolume(clamp(req.voiceVolume(), 0.2, 3.0));
+        if (req.voiceReplies() != null) s.setVoiceReplies(req.voiceReplies());
         if (s.getProvider() == BrainSettings.Provider.CLAUDE && !llm.enabled(s)) {
             throw new IllegalArgumentException("Claude needs an API key: add yours, or set ANTHROPIC_API_KEY on the server");
         }
@@ -550,6 +570,10 @@ public class BrainService {
 
     private static String color(Map<Long, String> colors, Thought t) {
         return t.getRegionId() == null ? HIPPOCAMPUS_COLOR : colors.getOrDefault(t.getRegionId(), HIPPOCAMPUS_COLOR);
+    }
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
     }
 
     private static FocusDto focus(Thought t, double activation) {

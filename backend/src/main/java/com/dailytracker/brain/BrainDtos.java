@@ -68,11 +68,13 @@ public final class BrainDtos {
     }
 
     public record SettingsDto(BrainSettings.Provider provider, boolean hasPersonalKey, boolean serverKeyAvailable,
-                              String claudeModel, String ollamaModel, List<String> ollamaModels, boolean ollamaReachable) {
+                              String claudeModel, String ollamaModel, List<String> ollamaModels, boolean ollamaReachable,
+                              String avatarId, String voiceId, Double voiceSpeed, Double voiceVolume, Boolean voiceReplies) {
     }
 
     public record SettingsUpdate(BrainSettings.Provider provider, String claudeApiKey, Boolean clearApiKey,
-                                 String ollamaModel) {
+                                 String ollamaModel, String avatarId, String voiceId, Double voiceSpeed,
+                                 Double voiceVolume, Boolean voiceReplies) {
     }
 
     public record CaptureRequest(String title, String text) {

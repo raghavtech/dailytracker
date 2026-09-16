@@ -3,21 +3,20 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Subject, Subscription, debounceTime, distinctUntilChanged, firstValueFrom, forkJoin, switchMap, of } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, firstValueFrom, switchMap, of } from 'rxjs';
 import { BrainService } from '../../core/brain.service';
 import {
   BrainBrief, BrainEventItem, DumpResult, Exchange, SELF_CATEGORIES, SelfCategory, SelfFact, VoiceInfo, BrainOverview, BrainSettings, FadingThought, FocusThought, Insight,
   InsightAction, Neighbor, Provider, SYNAPSE_COLORS, SYNAPSE_LABELS, SynapseType, THOUGHT_ICONS, THOUGHT_LABELS,
-  ThoughtDetail, ThoughtGraphData, ThoughtType
+  Learned, ThoughtDetail, ThoughtType
 } from '../../core/brain.models';
-import { BrainScene } from './brain-scene';
+import { SkyScene } from './sky-scene';
 import { BrainDumpComponent } from './brain-dump.component';
 import { Speaker } from './speaker';
 import { AvatarFace, AvatarModel } from './avatar-face';
 import { SentenceStream, VoiceOutput, sayAll } from './voice-output';
 import { VoiceDictation } from './voice-dictation';
 import { AuthService } from '../../core/auth.service';
-import { ThoughtGraph } from './thought-graph';
 
 type View = { kind: 'brain' } | { kind: 'region'; id: number } | { kind: 'thought'; id: number };
 interface Crumb { kind: 'region' | 'thought'; id: number; title: string; }
@@ -55,18 +54,29 @@ export class BrainComponent implements OnInit, OnDestroy {
   readonly synapseLabels = SYNAPSE_LABELS;
   readonly synapseColors = SYNAPSE_COLORS;
   readonly synapseTypes = Object.keys(SYNAPSE_COLORS) as SynapseType[];
+  /** What the conversation has just taught the brain, shown under the answer. */
+  readonly learned = signal<Learned | null>(null);
+  /** While the graph is narrowed to what's being discussed: how many thoughts are showing. */
+  readonly focused = signal<{ subject: string; count: number } | null>(null);
   readonly eventIcons = EVENT_ICONS;
 
   readonly overview = signal<BrainOverview | null>(null);
   readonly view = signal<View>({ kind: 'brain' });
   readonly trail = signal<Crumb[]>([]);
   readonly detail = signal<ThoughtDetail | null>(null);
-  readonly graphData = signal<ThoughtGraphData | null>(null);
   readonly insights = signal<Insight[]>([]);
   readonly fading = signal<FadingThought[]>([]);
   readonly events = signal<BrainEventItem[]>([]);
   readonly brief = signal<BrainBrief | null>(null);
   readonly tab = signal<Tab>('mind');
+  readonly tabList: { id: Tab; label: string; icon: string }[] = [
+    { id: 'mind', label: 'Mind', icon: '💭' },
+    { id: 'dreams', label: 'Dreams', icon: '✨' },
+    { id: 'fading', label: 'Fading', icon: '🍂' },
+    { id: 'stream', label: 'Stream', icon: '📜' },
+    { id: 'you', label: 'You', icon: '🙂' }
+  ];
+  readonly panelCollapsed = signal(readPref('brain.panelCollapsed', false));
   readonly hover = signal<{ title: string; type: ThoughtType; color: string; x: number; y: number } | null>(null);
   readonly toast = signal<string | null>(null);
 
@@ -81,6 +91,8 @@ export class BrainComponent implements OnInit, OnDestroy {
   readonly voiceInfo = signal<VoiceInfo | null>(null);
   voiceId = readText('brain.voiceId', 'af_heart');
   voiceSpeed = +readText('brain.voiceSpeed', '1');
+  /** Playback loudness, per device: laptop speakers across a room need more than 1. */
+  voiceVolume = +readText('brain.voiceVolume', '1.6');
   private speaker = new Speaker((text, voice, speed) => firstValueFrom(this.brain.speak(text, voice, speed)));
   private askDictation = new VoiceDictation(
     text => this.zone.run(() => this.heard(text)),
@@ -181,10 +193,10 @@ export class BrainComponent implements OnInit, OnDestroy {
     return (this.overview()?.thoughts ?? []).filter(t => t.regionId === r.id).sort((a, b) => b.strength - a.strength);
   });
 
-  private scene?: BrainScene;
-  private graph?: ThoughtGraph;
+  private scene?: SkyScene;
   private subs = new Subscription();
   private tickTimer?: ReturnType<typeof setInterval>;
+  private saveVoiceTimer?: ReturnType<typeof setTimeout>;
   private pollTimer?: ReturnType<typeof setTimeout>;
   private toastTimer?: ReturnType<typeof setTimeout>;
   private ticks = 0;
@@ -205,6 +217,8 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.loadSide();
     this.speaker.voice = this.voiceId;
     this.speaker.speed = this.voiceSpeed;
+    this.speaker.volume = this.voiceVolume;
+    this.loadVoicePreferences();
     this.brain.voice().subscribe({
       next: v => {
         this.voiceInfo.set(v);
@@ -221,10 +235,10 @@ export class BrainComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.subs.unsubscribe();
     clearInterval(this.tickTimer);
+    clearTimeout(this.saveVoiceTimer);
     clearTimeout(this.pollTimer);
     clearTimeout(this.toastTimer);
     this.disposeScene();
-    this.disposeGraph();
     this.endConversation();
     this.cancelAnswer();
     this.speaker.dispose();
@@ -234,6 +248,7 @@ export class BrainComponent implements OnInit, OnDestroy {
   // ----- Navigation -----
 
   goBrain() {
+    this.showWholeGraph();
     this.trail.set([]);
     this.router.navigate([], { relativeTo: this.route, queryParams: {} });
   }
@@ -245,8 +260,7 @@ export class BrainComponent implements OnInit, OnDestroy {
   }
 
   flyToRegion(id: number) {
-    if (this.scene) this.scene.flyToRegion(id).then(() => this.zone.run(() => this.openRegion(id)));
-    else this.openRegion(id);
+    this.openRegion(id);
   }
 
   openThought(id: number, title = '…') {
@@ -264,34 +278,51 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.router.navigate([], { relativeTo: this.route, queryParams: c.kind === 'region' ? { region: c.id } : { thought: c.id } });
   }
 
+  /** The user has dragged nodes around; checked on each refresh, not every frame. */
+  readonly rearranged = signal(false);
+
+  resetLayout() {
+    this.scene?.resetLayout();
+    this.rearranged.set(false);
+  }
+
+  togglePanel(collapsed = !this.panelCollapsed()) {
+    this.panelCollapsed.set(collapsed);
+    writePref('brain.panelCollapsed', collapsed);
+  }
+
+  openTab(t: Tab) {
+    this.tab.set(t);
+    this.togglePanel(false);
+  }
+
   private enter(v: View) {
     this.view.set(v);
+    // A thought or region's details live in the side panel, so bring it back.
+    if (v.kind !== 'brain' && this.panelCollapsed()) this.togglePanel(false);
     this.hover.set(null);
     this.linkOpen.set(false);
+    this.mountScene();
     if (v.kind === 'brain') {
       this.detail.set(null);
-      this.graphData.set(null);
-      this.mountScene();
+      this.scene?.select(null);
     } else if (v.kind === 'region') {
       this.detail.set(null);
-      this.mountGraph();
-      this.brain.regionGraph(v.id).subscribe({
-        next: g => { this.graphData.set(g); this.graph?.setData(g, 'region'); },
-        error: e => this.fail(e)
-      });
+      this.scene?.select(null);
+      this.scene?.flyToRegion(v.id);
     } else {
-      this.mountGraph();
+      this.scene?.select(v.id);
+      this.scene?.flyToThought(v.id);
+      this.scene?.pulse([v.id]);
       this.loadThought(v.id, true);
     }
   }
 
   private loadThought(id: number, activate: boolean) {
-    const load = () => forkJoin([this.brain.thought(id), this.brain.thoughtGraph(id)]).subscribe({
-      next: ([d, g]) => {
+    const load = () => this.brain.thought(id).subscribe({
+      next: d => {
         if (this.view().kind !== 'thought' || (this.view() as { id: number }).id !== id) return;
         this.detail.set(d);
-        this.graphData.set(g);
-        this.graph?.setData(g, 'thought', id);
         const trail = this.trail();
         if (trail.length && trail[trail.length - 1].id === id && trail[trail.length - 1].title !== d.title) {
           this.trail.set([...trail.slice(0, -1), { kind: 'thought', id, title: d.title }]);
@@ -309,13 +340,13 @@ export class BrainComponent implements OnInit, OnDestroy {
   // ----- Stage -----
 
   private mountScene() {
-    this.disposeGraph();
     const o = this.overview();
     if (!o || o.stats.thoughts === 0) return;
     if (!this.scene) {
-      this.scene = this.zone.runOutsideAngular(() => new BrainScene(this.stageRef.nativeElement, this.labelsRef.nativeElement, {
+      this.scene = this.zone.runOutsideAngular(() => new SkyScene(this.stageRef.nativeElement, this.labelsRef.nativeElement, {
         onThought: id => this.zone.run(() => this.openThought(id, o.thoughts.find(t => t.id === id)?.title)),
         onRegion: id => this.zone.run(() => this.flyToRegion(id)),
+        onClearFocus: () => this.zone.run(() => this.showWholeGraph()),
         onHover: (node, x, y) => {
           const prev = this.hover();
           if (!node && !prev) return;
@@ -341,27 +372,12 @@ export class BrainComponent implements OnInit, OnDestroy {
     } else {
       this.scene.setActivations(o.thoughts, o.consciousness.focus);
     }
-  }
-
-  private mountGraph() {
-    this.disposeScene();
-    if (!this.graph) {
-      this.graph = this.zone.runOutsideAngular(() => new ThoughtGraph(this.stageRef.nativeElement, {
-        onNode: id => this.zone.run(() => this.openThought(id, this.graphData()?.nodes.find(n => n.id === id)?.title)),
-        // The graph draws hovered labels itself.
-        onHover: () => {}
-      }));
-    }
+    this.rearranged.set(this.scene.rearranged);
   }
 
   private disposeScene() {
     this.scene?.dispose();
     this.scene = undefined;
-  }
-
-  private disposeGraph() {
-    this.graph?.dispose();
-    this.graph = undefined;
   }
 
   // ----- Data -----
@@ -370,10 +386,8 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.brain.overview().subscribe({
       next: o => {
         this.overview.set(o);
-        if (this.view().kind === 'brain') {
-          if (!this.scene) this.mountScene();
-          else this.syncScene(o);
-        }
+        if (!this.scene) this.mountScene();
+        else this.syncScene(o);
         clearTimeout(this.pollTimer);
         if (o.stats.forming || o.stats.sleeping) {
           this.pollTimer = setTimeout(() => { this.loadOverview(); this.loadSide(); }, 2000);
@@ -422,6 +436,7 @@ export class BrainComponent implements OnInit, OnDestroy {
     if (!q || this.asking()) return;
     this.askDictation.stop();
     this.face?.unlockAudio();
+    this.speaker.unlockAudio();
     this.cancelAnswer();
     const history: Exchange[] = this.conversation()
       .filter(t => t.answer).slice(-4).map(t => ({ question: t.question, answer: t.answer! }));
@@ -447,13 +462,36 @@ export class BrainComponent implements OnInit, OnDestroy {
     });
     let text = '';
     this.brain.askStream(q, history, {
-      sources: sources => this.updateTurn(id, { sources }),
+      sources: sources => {
+        this.updateTurn(id, { sources });
+        // Show the recall: ripple the thoughts it reached for, and fire the links between them.
+        const ids = sources.map(s => s.id);
+        this.scene?.pulse(ids);
+        // Then narrow the graph to what this answer is about.
+        const count = this.scene?.focusOn(ids) ?? 0;
+        if (count) this.focused.set({ subject: sources[0]?.title ?? q, count });
+      },
       delta: chunk => {
         if (session !== this.askSession) return;
         text += chunk;
         this.updateTurn(id, { answer: text });
         sentences.add(chunk);
         this.scrollConversation();
+      },
+      learned: l => {
+        if (session !== this.askSession) return;
+        // Light up what the exchange encoded or recalled, then let the new stars arrive.
+        this.scene?.markLearned(l.created.map(t => t.id), l.reinforced.map(t => t.id));
+        const ids = [...l.created, ...l.reinforced].map(t => t.id);
+        this.scene?.pulse(ids);
+        if (ids.length) {
+          const focusIds = [...ids, ...(this.conversation().at(-1)?.sources ?? []).map(s => s.id)];
+          const count = this.scene?.focusOn(focusIds) ?? 0;
+          if (count) this.focused.set({ subject: l.created[0]?.title ?? this.focused()?.subject ?? '', count });
+        }
+        this.learned.set(l);
+        this.loadOverview();
+        this.loadSide();
       },
       done: (answer, byModel) => {
         if (session !== this.askSession) return;
@@ -504,7 +542,12 @@ export class BrainComponent implements OnInit, OnDestroy {
    * and listens; otherwise (listening or thinking) it ends the conversation.
    */
   toggleAskMic() {
+    if (this.micUnavailable === 'insecure') {
+      this.notify(`Voice needs a secure page — open https://${location.hostname}:8443 instead (accept the certificate warning once).`);
+      return;
+    }
     this.face?.unlockAudio();
+    this.speaker.unlockAudio();
     if (!this.talking()) return this.startConversation();
     if (this.speaking()) {
       this.cancelAnswer();
@@ -581,12 +624,14 @@ export class BrainComponent implements OnInit, OnDestroy {
     const on = !this.voiceReplies();
     this.voiceReplies.set(on);
     writePref('brain.voiceReplies', on);
+    this.rememberVoicePreferences();
   }
 
   replay(t: Turn) {
     if (!t.answer) return;
     this.endConversation();
     this.face?.unlockAudio();
+    this.speaker.unlockAudio();
     this.say(t.answer);
   }
 
@@ -594,6 +639,45 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.endConversation();
     this.cancelAnswer();
     this.conversation.set([]);
+    this.learned.set(null);
+    this.showWholeGraph();
+  }
+
+  /** Back out of a narrowed graph to the whole sky. */
+  showWholeGraph() {
+    this.scene?.focusOn(null);
+    this.focused.set(null);
+  }
+
+  /**
+   * The chosen face, voice, speed and loudness live with the account, so signing in
+   * anywhere restores them. What's in this browser is only a cache for the next load.
+   */
+  private loadVoicePreferences() {
+    this.brain.settings().subscribe({
+      next: s => {
+        this.settings.set(s);
+        if (s.voiceId) { this.voiceId = s.voiceId; this.speaker.voice = s.voiceId; writeText('brain.voiceId', s.voiceId); }
+        if (s.voiceSpeed != null) { this.voiceSpeed = s.voiceSpeed; this.speaker.speed = s.voiceSpeed; writeText('brain.voiceSpeed', String(s.voiceSpeed)); }
+        if (s.voiceVolume != null) { this.voiceVolume = s.voiceVolume; this.speaker.volume = s.voiceVolume; writeText('brain.voiceVolume', String(s.voiceVolume)); }
+        if (s.voiceReplies != null) { this.voiceReplies.set(s.voiceReplies); writePref('brain.voiceReplies', s.voiceReplies); }
+        if (s.avatarId) { this.avatarId.set(s.avatarId); writeText('brain.avatar', s.avatarId); }
+        else this.rememberVoicePreferences(); // first sign-in on a new account: keep what's here
+      },
+      error: () => { /* offline or not signed in: the cached settings stand */ }
+    });
+  }
+
+  /** Saves how the brain speaks to the account, quietly and without blocking anything. */
+  private rememberVoicePreferences() {
+    clearTimeout(this.saveVoiceTimer);
+    this.saveVoiceTimer = setTimeout(() => this.brain.updateSettings({
+      avatarId: this.avatarId(),
+      voiceId: this.voiceId,
+      voiceSpeed: this.voiceSpeed,
+      voiceVolume: this.voiceVolume,
+      voiceReplies: this.voiceReplies()
+    }).subscribe({ next: s => this.settings.set(s), error: () => { /* keep the local copy */ } }), 400);
   }
 
   setVoice(id: string) {
@@ -601,6 +685,15 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.speaker.voice = id;
     if (this.face) this.face.voice = id;
     writeText('brain.voiceId', id);
+    this.rememberVoicePreferences();
+  }
+
+  setVoiceVolume(volume: number) {
+    this.voiceVolume = +volume;
+    this.speaker.volume = this.voiceVolume;
+    if (this.face) this.face.volume = this.voiceVolume;
+    writeText('brain.voiceVolume', String(this.voiceVolume));
+    this.rememberVoicePreferences();
   }
 
   setVoiceSpeed(speed: number) {
@@ -608,13 +701,15 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.speaker.speed = this.voiceSpeed;
     if (this.face) this.face.speed = this.voiceSpeed;
     writeText('brain.voiceSpeed', String(this.voiceSpeed));
+    this.rememberVoicePreferences();
   }
 
   /** Choosing a face also switches to the voice that suits it (the voice can still be changed after). */
-  setAvatar(id: string) {
+  setAvatar(id: string, remember = true) {
     this.avatarId.set(id);
     this.renaming.set(false);
     writeText('brain.avatar', id);
+    if (remember) this.rememberVoicePreferences();
     const avatar = this.avatars().find(a => a.id === id);
     if (avatar && this.voiceInfo()?.voices.some(v => v.id === avatar.suggestedVoice)) this.setVoice(avatar.suggestedVoice);
   }
@@ -623,7 +718,9 @@ export class BrainComponent implements OnInit, OnDestroy {
     this.brain.avatars().subscribe(list => {
       this.avatars.set(list.map(a => ({ ...a, url: `/api/brain/avatars/${a.id}/model` })));
       if (select) this.setAvatar(select);
-      else if (this.avatarId() !== 'none' && !list.some(a => a.id === this.avatarId()) && list.length) this.setAvatar(list[0].id);
+      // Falling back because the saved face isn't on this server must not overwrite the
+      // account's own choice, which may still be on its way.
+      else if (this.avatarId() !== 'none' && !list.some(a => a.id === this.avatarId()) && list.length) this.setAvatar(list[0].id, false);
     });
   }
 
@@ -691,6 +788,7 @@ export class BrainComponent implements OnInit, OnDestroy {
 
   previewVoice() {
     this.face?.unlockAudio();
+    this.speaker.unlockAudio();
     const first = (this.user()?.displayName || '').replace(/^dr\.?\s+/i, '').split(' ')[0];
     const line = `Hi${first ? ' ' + first : ''}, I'm your second brain. I remember what matters to you, and I'm always here to talk it through.`;
     if (!this.currentAvatar() || !this.voiceInfo()?.natural) return this.say(line);
@@ -718,6 +816,7 @@ export class BrainComponent implements OnInit, OnDestroy {
     }
     this.face.voice = this.voiceId;
     this.face.speed = this.voiceSpeed;
+    this.face.volume = this.voiceVolume;
     this.face.resume();
     if (this.face.loadedId === avatar.id) return;
     this.faceLoading.set(0);

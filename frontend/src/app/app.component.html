@@ -1,26 +1,32 @@
 <div class="layout" [class.no-sidebar]="!user()">
-  <aside class="sidebar" *ngIf="user() as u">
+  <aside class="sidebar" *ngIf="user() as u" [class.collapsed]="navCollapsed()">
     <div class="brand">
       <span class="brand-mark">◈</span>
       <span class="brand-name">DailyTracker</span>
     </div>
+    <button type="button" class="nav-toggle" (click)="toggleNav()"
+            [title]="navCollapsed() ? 'Expand menu' : 'Collapse menu'" [attr.aria-label]="navCollapsed() ? 'Expand menu' : 'Collapse menu'"
+            [attr.aria-expanded]="!navCollapsed()">{{ navCollapsed() ? '›' : '‹' }}</button>
     <nav>
       <a *ngFor="let item of nav()"
          [routerLink]="item.path"
-         routerLinkActive="active">
+         routerLinkActive="active"
+         [title]="navCollapsed() ? item.label : ''">
         <span class="nav-icon">{{ item.icon }}</span>
-        <span>{{ item.label }}</span>
+        <span class="nav-label">{{ item.label }}</span>
       </a>
     </nav>
     <div class="sidebar-footer">
-      <a class="user-menu" routerLink="/profile" routerLinkActive="active">
+      <a class="user-menu" routerLink="/profile" routerLinkActive="active" [title]="navCollapsed() ? u.displayName : ''">
         <span class="avatar">
           <img *ngIf="u.avatarUrl" [src]="u.avatarUrl" alt="">
           <span *ngIf="!u.avatarUrl">{{ u.displayName.charAt(0).toUpperCase() }}</span>
         </span>
         <span class="user-name">{{ u.displayName }}</span>
       </a>
-      <button class="logout" (click)="logout()">Log out</button>
+      <button class="logout" (click)="logout()" [title]="navCollapsed() ? 'Log out' : ''">
+        <span class="logout-icon" aria-hidden="true">⎋</span><span class="nav-label">Log out</span>
+      </button>
     </div>
   </aside>
 

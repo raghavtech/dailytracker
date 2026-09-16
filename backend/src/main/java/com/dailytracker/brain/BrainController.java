@@ -195,7 +195,8 @@ public class BrainController {
 
     /**
      * Server-sent events: {@code sources} (closest thoughts), then {@code delta} chunks of the
-     * answer as they are generated, then {@code done} — or {@code error}.
+     * answer as they are generated, then {@code done}, and finally {@code learned} when the
+     * exchange added or strengthened thoughts — or {@code error}.
      */
     @PostMapping(value = "/ask/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter askStream(@AuthenticationPrincipal User me, @RequestBody AskRequest req) {
@@ -208,6 +209,8 @@ public class BrainController {
                     public void done(String answer, boolean byModel) {
                         send(emitter, "done", Map.of("answer", answer, "byModel", byModel));
                     }
+
+                    public void learned(ConversationLearner.Learned learned) { send(emitter, "learned", learned); }
                 });
                 emitter.complete();
             } catch (Exception e) {

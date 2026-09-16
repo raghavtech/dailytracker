@@ -30,6 +30,15 @@ const RIG: Record<string, Record<string, unknown>> = {
 export class AvatarFace implements VoiceOutput {
   voice = 'af_heart';
   speed = 1;
+
+  /** Speech gain, shared with the plain voice so both sound equally loud. */
+  set volume(v: number) {
+    this.gain = v;
+    // TalkingHead mixes speech itself; tell it how loud to be.
+    try { this.head.setMixerGain(v); } catch { /* not ready yet */ }
+  }
+  get volume() { return this.gain; }
+  private gain = 1;
   loadedId: string | null = null;
 
   private head: TalkingHead;
@@ -69,6 +78,7 @@ export class AvatarFace implements VoiceOutput {
   /** Must be called from a user gesture at least once, or browsers keep audio muted. */
   unlockAudio() {
     this.head.audioCtx?.resume().catch(() => undefined);
+    try { this.head.setMixerGain(this.gain); } catch { /* not ready yet */ }
   }
 
   begin(onDone: () => void) {

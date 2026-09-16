@@ -30,6 +30,17 @@ public class BrainSettings extends BaseEntity {
 
     private String ollamaModel;
 
+    /** How the brain speaks: which face, which voice, and how fast and loud. */
+    private String avatarId;
+
+    private String voiceId;
+
+    private Double voiceSpeed;
+
+    private Double voiceVolume;
+
+    private Boolean voiceReplies;
+
     @Column(length = 1000)
     private String theme;
 
@@ -66,6 +77,21 @@ public class BrainSettings extends BaseEntity {
     public void setClaudeApiKey(String claudeApiKey) { this.claudeApiKey = claudeApiKey; }
     public String getOllamaModel() { return ollamaModel; }
     public void setOllamaModel(String ollamaModel) { this.ollamaModel = ollamaModel; }
+
+    public String getAvatarId() { return avatarId; }
+    public void setAvatarId(String avatarId) { this.avatarId = avatarId; }
+
+    public String getVoiceId() { return voiceId; }
+    public void setVoiceId(String voiceId) { this.voiceId = voiceId; }
+
+    public Double getVoiceSpeed() { return voiceSpeed; }
+    public void setVoiceSpeed(Double voiceSpeed) { this.voiceSpeed = voiceSpeed; }
+
+    public Double getVoiceVolume() { return voiceVolume; }
+    public void setVoiceVolume(Double voiceVolume) { this.voiceVolume = voiceVolume; }
+
+    public Boolean getVoiceReplies() { return voiceReplies; }
+    public void setVoiceReplies(Boolean voiceReplies) { this.voiceReplies = voiceReplies; }
     public String getTheme() { return theme; }
     public void setTheme(String theme) { this.theme = theme; }
     public String getThemeFocusKey() { return themeFocusKey; }

@@ -11,8 +11,9 @@ export interface ThoughtGraphCallbacks {
 
 /**
  * Levels 1–2: a readable 2D force graph of a region, or of one thought and its
- * neighbourhood. Nodes glow in their region colour, links are coloured by why
- * they exist, and signals flow along links touching active thoughts.
+ * neighbourhood. Thoughts are drawn as neurons (soma and dendrites) in their region
+ * colour, links as curved axons coloured by why they exist, and signals flow along
+ * links touching active thoughts.
  */
 export class ThoughtGraph {
   private fg: ForceGraph<GNode, GLink>;
@@ -38,7 +39,9 @@ export class ThoughtGraph {
         ctx.fill();
       })
       .linkColor(l => hexA(SYNAPSE_COLORS[l.t], 0.18 + 0.55 * l.w))
-      .linkWidth(l => 0.4 + 2.4 * l.w)
+      .linkWidth(l => 0.4 + 2.2 * l.w)
+      // Gently curved, like axons rather than wires.
+      .linkCurvature(l => 0.12 + ((this.linkSeed(l) % 7) - 3) * 0.05)
       .linkDirectionalParticles(l => (this.endActivation(l) > 0.2 ? 2 : 0))
       .linkDirectionalParticleWidth(2.4)
       .linkDirectionalParticleSpeed(l => 0.004 + 0.006 * l.w)
@@ -82,6 +85,51 @@ export class ThoughtGraph {
     this.host.innerHTML = '';
   }
 
+  /** Branching, tapering dendrites around the soma, stable per thought. */
+  private drawDendrites(n: GNode, ctx: CanvasRenderingContext2D, r: number, act: number, alpha: number) {
+    const x = n.x!, y = n.y!;
+    let seed = n.id * 2654435761 >>> 0;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const branches = 5 + (n.id % 3);
+    const reach = r * (n.bridge ? 1.6 : 2.3);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hexA(n.color, (0.35 + 0.45 * act) * alpha);
+    for (let b = 0; b < branches; b++) {
+      const angle = (b / branches) * Math.PI * 2 + rnd() * 0.8;
+      const len = reach * (0.75 + rnd() * 0.6);
+      const bend = (rnd() - 0.5) * 0.9;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const sx = x + cos * r * 0.7, sy = y + sin * r * 0.7;
+      const ex = x + Math.cos(angle + bend * 0.5) * (r + len), ey = y + Math.sin(angle + bend * 0.5) * (r + len);
+      const cx = x + Math.cos(angle + bend) * (r + len * 0.5), cy = y + Math.sin(angle + bend) * (r + len * 0.5);
+      // Thick near the soma, fine at the tip: two strokes of decreasing width.
+      ctx.lineWidth = r * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(x + (cx - x) * 0.6, y + (cy - y) * 0.6, cx, cy);
+      ctx.stroke();
+      ctx.lineWidth = r * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      const forkAngle = angle + bend + (rnd() < 0.5 ? 0.6 : -0.6);
+      ctx.lineWidth = r * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(forkAngle) * len * 0.45, cy + Math.sin(forkAngle) * len * 0.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private linkSeed(l: GLink): number {
+    const a = typeof l.source === 'object' ? l.source.id : l.source;
+    const b = typeof l.target === 'object' ? l.target.id : l.target;
+    return (a * 31 + b) >>> 0;
+  }
+
   private radius(n: GNode): number {
     const base = 3.5 + 6 * n.strength;
     if (n.id === this.centerId) return base * 1.7 + 3;
@@ -105,7 +153,9 @@ export class ThoughtGraph {
     const hovered = n.id === this.hoverId;
     const alpha = n.bridge ? 0.5 : 1;
 
-    const halo = r * (2.6 + 1.8 * act) * pulse;
+    this.drawDendrites(n, ctx, r, act, alpha);
+
+    const halo = r * (2.2 + 1.6 * act) * pulse;
     const g = ctx.createRadialGradient(x, y, 0, x, y, halo);
     g.addColorStop(0, hexA(n.color, (0.35 + 0.45 * act) * alpha));
     g.addColorStop(1, hexA(n.color, 0));

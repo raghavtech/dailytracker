@@ -68,9 +68,15 @@ export interface BrainBrief {
 export interface BrainSettings {
   provider: Provider; hasPersonalKey: boolean; serverKeyAvailable: boolean; claudeModel: string;
   ollamaModel: string; ollamaModels: string[]; ollamaReachable: boolean;
+  /** How the brain speaks, kept with the account so it follows the user between devices. */
+  avatarId: string | null; voiceId: string | null; voiceSpeed: number | null;
+  voiceVolume: number | null; voiceReplies: boolean | null;
 }
 
-export interface BrainSettingsUpdate { provider?: Provider; claudeApiKey?: string; clearApiKey?: boolean; ollamaModel?: string; }
+export interface BrainSettingsUpdate {
+  provider?: Provider; claudeApiKey?: string; clearApiKey?: boolean; ollamaModel?: string;
+  avatarId?: string; voiceId?: string; voiceSpeed?: number; voiceVolume?: number; voiceReplies?: boolean;
+}
 
 export type DumpKind = 'THOUGHT' | 'TODO' | 'NOTE' | 'MEMORY' | 'GOAL';
 export interface DumpItem { kind: DumpKind; title: string; text: string; dueInDays: number; }
@@ -84,8 +90,13 @@ export interface AnswerHandlers {
   sources(sources: FocusThought[]): void;
   delta(text: string): void;
   done(answer: string, byModel: boolean): void;
+  /** What the exchange added to the brain, once the answer is finished. */
+  learned?(learned: Learned): void;
   error(message: string): void;
 }
+
+/** New thoughts the conversation encoded, and existing ones it brought back. */
+export interface Learned { created: FocusThought[]; reinforced: FocusThought[]; facts: number; }
 export interface VoiceInfo { natural: boolean; voices: { id: string; label: string }[]; defaultVoice: string; }
 export interface Exchange { question: string; answer: string; }
 

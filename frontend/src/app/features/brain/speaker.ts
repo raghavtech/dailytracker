@@ -12,6 +12,11 @@ export class Speaker implements VoiceOutput {
   natural = false;
   voice = 'af_heart';
   speed = 1;
+  /**
+   * Playback gain. A plain audio element tops out at 1, which is quiet on laptop
+   * speakers, so anything above 1 routes the sound through Web Audio instead.
+   */
+  volume = 1;
 
   private session = 0;
   private clips: Promise<Blob>[] = [];
@@ -21,6 +26,10 @@ export class Speaker implements VoiceOutput {
   private finished = false;
   private onDone: () => void = () => {};
   private audio?: HTMLAudioElement;
+  private ctx?: AudioContext;
+  private gain?: GainNode;
+  /** An element may only be connected to Web Audio once. */
+  private wired = new WeakSet<HTMLAudioElement>();
   private urls: string[] = [];
   private browserVoice?: SpeechSynthesisVoice;
   private pendingUtterances = 0;
@@ -81,6 +90,7 @@ export class Speaker implements VoiceOutput {
   dispose() {
     this.stop();
     if (Speaker.browserSupported) speechSynthesis.removeEventListener('voiceschanged', this.pickBrowserVoice);
+    this.ctx?.close().catch(() => undefined);
   }
 
   private async playNext(session: number) {
@@ -100,6 +110,7 @@ export class Speaker implements VoiceOutput {
       this.audio = audio;
       audio.onended = () => this.playNext(session);
       audio.onerror = () => this.playNext(session);
+      this.amplify(audio);
       await audio.play();
     } catch {
       // Natural voice unavailable (or playback blocked): say this sentence with the browser voice.
@@ -107,6 +118,51 @@ export class Speaker implements VoiceOutput {
       this.playing = false;
       this.speakBrowser(session, this.sentences[i], () => this.playNext(session));
     }
+  }
+
+  /**
+   * Sends the clip through a gain stage when it needs to be louder than the element
+   * allows, with a limiter so the peaks don't crackle. If the audio context isn't
+   * running yet (no user gesture), the element plays on its own instead.
+   */
+  private amplify(audio: HTMLAudioElement) {
+    if (this.volume <= 1.01) {
+      audio.volume = Math.max(0, Math.min(1, this.volume));
+      return;
+    }
+    try {
+      const ctx = this.audioContext();
+      if (!ctx || ctx.state !== 'running' || this.wired.has(audio)) return;
+      this.wired.add(audio);
+      ctx.createMediaElementSource(audio).connect(this.gain!);
+      this.gain!.gain.value = this.volume;
+    } catch {
+      // No Web Audio: the element's own volume is the best we can do.
+      audio.volume = 1;
+    }
+  }
+
+  private audioContext(): AudioContext | undefined {
+    if (!this.ctx) {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return undefined;
+      this.ctx = new Ctor();
+      this.gain = this.ctx.createGain();
+      // Catches the peaks that boosting would otherwise clip.
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.2;
+      this.gain.connect(limiter).connect(this.ctx.destination);
+    }
+    return this.ctx;
+  }
+
+  /** Browsers start audio suspended until a gesture; call this from a click or tap. */
+  unlockAudio() {
+    this.audioContext()?.resume().catch(() => undefined);
   }
 
   private maybeDone(session: number) {
@@ -121,6 +177,7 @@ export class Speaker implements VoiceOutput {
     const u = new SpeechSynthesisUtterance(text);
     if (this.browserVoice) u.voice = this.browserVoice;
     u.rate = this.speed;
+    u.volume = Math.max(0, Math.min(1, this.volume));
     let ended = false;
     const end = () => {
       if (ended) return;

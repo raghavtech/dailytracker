@@ -183,9 +183,15 @@ public class BrainIngestService {
 
     /** A thought typed straight into the brain. */
     public Thought capture(Long ownerId, String title, String text) {
+        return capture(ownerId, title, text, null);
+    }
+
+    /** A thought typed straight into the brain, or picked up from a conversation ({@code tags} = "learned"). */
+    public Thought capture(Long ownerId, String title, String text, String tags) {
         Thought t = newThought(ownerId, BrainSourceType.RAW, null, 0.5);
         t.setTitle(truncate(title, 500));
         t.setText(truncate(text, 8000));
+        t.setTags(tags);
         t.setContentHash(sha(title + "\n" + text));
         linker.encode(t);
         t = thoughts.save(t);

@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -8,6 +8,12 @@ import { UploadService } from './core/upload.service';
 import { VideoUploadService } from './core/video-upload.service';
 
 interface NavItem { path: string; label: string; icon: string; }
+
+const NAV_COLLAPSED_KEY = 'nav.collapsed';
+
+function readNavCollapsed(): boolean {
+  try { return localStorage.getItem(NAV_COLLAPSED_KEY) === 'true'; } catch { return false; }
+}
 
 @Component({
   selector: 'app-root',
@@ -23,6 +29,15 @@ export class AppComponent {
   readonly videoUpload = inject(VideoUploadService);
 
   readonly user = this.auth.user;
+
+  /** The sidebar can shrink to an icon rail; remembered per browser. */
+  readonly navCollapsed = signal(readNavCollapsed());
+
+  toggleNav() {
+    const collapsed = !this.navCollapsed();
+    this.navCollapsed.set(collapsed);
+    try { localStorage.setItem(NAV_COLLAPSED_KEY, String(collapsed)); } catch { /* storage unavailable */ }
+  }
 
   /** Immersive pages (the Second Brain) use the full content area with no padding or max width. */
   readonly fullBleed = toSignal(this.router.events.pipe(

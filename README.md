@@ -137,8 +137,9 @@ Bookmarks, Goals, To-Dos and Contacts becomes a *thought* in a per-user brain (t
 first visit builds it from your existing data), and every later create/edit/delete
 flows in automatically.
 
-- **Three zoom levels.** A turning 3D particle brain (three.js) where topic *regions*
-  light up → click a region for a graph of its thoughts → click any thought for its
+- **Three zoom levels.** A turning, translucent 3D human brain (three.js) — real cortical
+  anatomy with cerebellum and brainstem — where every thought is a neuron seated in the
+  grey matter of its topic *region* and links are curved axon fibres. Regions light up → click a region for a graph of its thoughts → click any thought for its
   neighbourhood, with *why* each link exists. The breadcrumb is your train of thought.
 - **Synapses.** Links come from similar meaning (on-device embeddings), shared tags,
   people you mention, thoughts you open together (Hebbian learning), dreams, and links
@@ -184,6 +185,10 @@ Listening uses the browser's Web Speech API (Chrome, Edge, Safari). Browsers onl
 microphone on `localhost` or HTTPS, so from another device on the network you'll need to
 serve the app over HTTPS (typing still works everywhere). Chrome and Edge transcribe
 speech in their cloud.
+
+The cortex is FreeSurfer's *fsaverage5* average brain surface (as redistributed by
+[nilearn](https://github.com/nilearn/nilearn)), baked into `frontend/src/assets/brain/cortex.bin`
+by `frontend/scripts/build-brain-mesh.py`.
 
 **Privacy / models.** Embeddings (all-MiniLM-L6-v2) always run inside the backend.
 Generation is opt-in per user in the brain's ⚙ settings: **Off**, **Claude** (thought text

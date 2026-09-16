@@ -1,5 +1,7 @@
 package com.dailytracker.config;
 
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -12,8 +14,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class SpaForwardController {
 
+    /**
+     * The built app's assets carry content hashes, but index.html does not — so a browser
+     * that caches it keeps loading yesterday's bundle after a rebuild. Tell it not to.
+     */
     @GetMapping(value = {"/", "/{path:^(?!api$)[^\\.]*$}"})
-    public String forward() {
+    public String forward(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store, must-revalidate");
         return "forward:/index.html";
     }
 }

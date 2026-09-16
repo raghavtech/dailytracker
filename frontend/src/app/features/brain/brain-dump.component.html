@@ -9,7 +9,7 @@
       <p class="lead">Just talk — tasks, ideas, worries, things to remember, things about you, all mixed together. Your brain sorts it out, and you check it before anything is saved.</p>
 
       <div class="notice" *ngIf="unavailable === 'insecure'">
-        Voice needs a secure page. Open the app at <b>http://localhost:8080</b> on the computer running it, or serve it over HTTPS. You can still type or paste below.
+        Voice needs a secure page. From another computer, open the app at <b>https://…:8443</b> instead of http://…:8080 (accept the certificate warning once). You can still type or paste below.
       </div>
       <div class="notice" *ngIf="unavailable === 'unsupported'">
         This browser has no speech recognition — use Chrome, Edge or Safari for voice. You can still type or paste below.
