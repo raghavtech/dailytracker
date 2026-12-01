@@ -148,7 +148,7 @@ const PAGE_SIZE = 10;
   <!-- Full-size viewer with prev/next + inline caption edit -->
   <div class="lightbox" *ngIf="viewing() as v" (click)="backdropClick()">
     <button class="lightbox-close" (click)="closeView()" aria-label="Close">✕</button>
-    <button class="nav prev" *ngIf="items.length > 1 && zoom === 1" (click)="prev($event)" aria-label="Previous">‹</button>
+    <button class="nav prev" *ngIf="totalElements > 1 && zoom === 1" (click)="prev($event)" aria-label="Previous">‹</button>
 
     <div class="stage" [class.zoomed]="zoom > 1"
          (click)="$event.stopPropagation()"
@@ -162,7 +162,7 @@ const PAGE_SIZE = 10;
            [style.transform]="transform()" draggable="false">
     </div>
 
-    <button class="nav next" *ngIf="items.length > 1 && zoom === 1" (click)="next($event)" aria-label="Next">›</button>
+    <button class="nav next" *ngIf="totalElements > 1 && zoom === 1" (click)="next($event)" aria-label="Next">›</button>
 
     <div class="zoom-bar" (click)="$event.stopPropagation()">
       <button class="zbtn" (click)="zoomBy(1 / ZOOM_STEP)" [disabled]="zoom <= MIN_ZOOM" title="Zoom out (−)">−</button>
@@ -175,7 +175,7 @@ const PAGE_SIZE = 10;
     <div class="lightbox-caption" (click)="$event.stopPropagation()">
       <ng-container *ngIf="!editingDetails">
         <span *ngIf="v.caption || v.originalName">{{ v.caption || v.originalName }}</span>
-        <span class="counter"> · {{ viewingIndex! + 1 }} / {{ items.length }} on this page</span>
+        <span class="counter"> · {{ viewingPosition() }} / {{ totalElements }}</span>
         <button class="ghost light" (click)="startDetails(v)">✎ Edit</button>
       </ng-container>
       <div *ngIf="editingDetails" class="details-edit">
@@ -364,11 +364,12 @@ export class PicturesComponent implements OnInit, OnDestroy {
   }
   back() { this.view = 'folders'; this.exitSelect(); this.loadOverview(); }
 
-  go(page: number) {
+  go(page: number, then?: () => void) {
     this.api.picturesPage(this.selected, page, this.size).subscribe(pg => {
-      if (pg.content.length === 0 && page > 0) { this.go(page - 1); return; }
+      if (pg.content.length === 0 && page > 0) { this.go(page - 1, then); return; }
       this.items = pg.content; this.page = pg.page;
       this.totalPages = pg.totalPages; this.totalElements = pg.totalElements;
+      then?.();
     });
   }
   reloadCurrent() { this.go(this.page); }
@@ -492,19 +493,31 @@ export class PicturesComponent implements OnInit, OnDestroy {
         this.editingDetails = false;
       });
   }
-  next(e?: Event) {
-    e?.stopPropagation();
-    if (this.viewingIndex == null || this.items.length === 0) return;
-    this.viewingIndex = (this.viewingIndex + 1) % this.items.length;
+  /** Position of the open picture across all pages (1-based). */
+  viewingPosition(): number { return this.page * this.size + (this.viewingIndex ?? 0) + 1; }
+
+  /** Step through every picture in the current view, loading the next/previous page at the edges. */
+  next(e?: Event) { e?.stopPropagation(); this.step(1); }
+  prev(e?: Event) { e?.stopPropagation(); this.step(-1); }
+
+  private stepping = false;
+  private step(dir: 1 | -1) {
+    if (this.viewingIndex == null || this.items.length === 0 || this.stepping) return;
     this.editingDetails = false;
     this.resetZoom();
-  }
-  prev(e?: Event) {
-    e?.stopPropagation();
-    if (this.viewingIndex == null || this.items.length === 0) return;
-    this.viewingIndex = (this.viewingIndex - 1 + this.items.length) % this.items.length;
-    this.editingDetails = false;
-    this.resetZoom();
+    const target = this.viewingIndex + dir;
+    if (target >= 0 && target < this.items.length) { this.viewingIndex = target; return; }
+    if (this.totalPages <= 1) {                 // a single page: just wrap around it
+      this.viewingIndex = (target + this.items.length) % this.items.length;
+      return;
+    }
+    const page = (this.page + dir + this.totalPages) % this.totalPages;
+    this.stepping = true;
+    this.go(page, () => {
+      this.stepping = false;
+      if (this.viewingIndex == null) return;     // closed while loading
+      this.viewingIndex = dir === 1 ? 0 : this.items.length - 1;
+    });
   }
 
   // ----- zoom & pan -----
