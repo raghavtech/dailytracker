@@ -19,14 +19,6 @@ export interface CurrentUser {
   role: Role;
 }
 
-/** A family member, for the calendar invite picker (from /api/users). */
-export interface UserSummary {
-  id: number;
-  username: string;
-  displayName: string;
-  avatarUrl?: string | null;
-}
-
 /** Bytes and item counts a user occupies on disk (admin view). */
 export interface DiskUsage {
   filesBytes: number;
@@ -60,114 +52,6 @@ export interface PurgeResult {
 }
 
 export type PurgeScope = 'files' | 'pictures' | 'videos' | 'all';
-
-export type Recurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
-
-/** A shared calendar event (occurrence) as returned by the API. */
-export interface CalendarEvent extends BaseEntity {
-  title: string;
-  description?: string;
-  location?: string;
-  startTime?: string;         // this occurrence's start (ISO instant)
-  endTime?: string;           // this occurrence's end
-  allDay?: boolean;
-  recurrence?: Recurrence;
-  recurrenceUntil?: string;   // ISO date (yyyy-MM-dd)
-  seriesStartTime?: string;   // the master's first-occurrence start (for editing the series)
-  seriesEndTime?: string;
-  organizerId?: number;
-  organizerName?: string;
-  participants?: UserSummary[];
-  mine?: boolean;
-}
-
-/** Payload for creating/updating a calendar event. */
-export interface CalendarEventRequest {
-  title: string;
-  description?: string;
-  location?: string;
-  startTime?: string;
-  endTime?: string;
-  allDay?: boolean;
-  recurrence?: Recurrence;
-  recurrenceUntil?: string;
-  participantIds?: number[];
-}
-
-export interface Activity extends BaseEntity {
-  title: string;
-  description?: string;
-  category?: string;
-  activityDate?: string;      // ISO date (yyyy-MM-dd)
-  durationMinutes?: number;
-}
-
-export interface Article extends BaseEntity {
-  title: string;
-  url: string;
-  source?: string;
-  category?: string;
-  notes?: string;
-  tags?: string;
-  readDate?: string;
-  favorite?: boolean;
-}
-
-export type Horizon = 'SHORT_TERM' | 'LONG_TERM';
-export type TodoStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
-export type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
-
-export interface Todo extends BaseEntity {
-  title: string;
-  description?: string;
-  horizon: Horizon;
-  status: TodoStatus;
-  priority: Priority;
-  targetDate?: string;
-  completedAt?: string;
-}
-
-export type GoalStatus = 'ACTIVE' | 'ACHIEVED' | 'PAUSED' | 'DROPPED';
-
-export interface Goal extends BaseEntity {
-  title: string;
-  description?: string;
-  category?: string;
-  targetDate?: string;
-  progress: number;
-  status: GoalStatus;
-}
-
-export interface MemoryItem extends BaseEntity {
-  title: string;
-  content?: string;
-  tags?: string;
-  pinned?: boolean;
-}
-
-export interface Note extends BaseEntity {
-  title: string;
-  content?: string;
-  tags?: string;
-}
-
-export interface Quote extends BaseEntity {
-  text: string;
-  author?: string;
-  source?: string;
-  favorite?: boolean;
-}
-
-export interface Contact extends BaseEntity {
-  name: string;
-  email?: string;
-  phone?: string;
-  company?: string;
-  role?: string;
-  relationship?: string;
-  tags?: string;
-  notes?: string;
-}
 
 export interface StoredFile extends BaseEntity {
   storedName?: string;

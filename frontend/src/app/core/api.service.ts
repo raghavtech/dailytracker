@@ -1,67 +1,18 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { RestService } from './rest.service';
 import {
-  Activity, Article, Todo, Goal, MemoryItem, Note, Quote, Contact, StoredFile, Picture, PictureFolder,
+  StoredFile, Picture, PictureFolder,
   Page, PictureOverview, Video, VideoFolder, VideoOverview, Job,
-  UserSummary, CalendarEvent, CalendarEventRequest,
   AdminUser, PurgeResult, PurgeScope, Role
 } from './models';
 
 /**
- * Central access point for every backend resource. Exposes a typed
- * RestService per domain plus the binary upload/download helpers.
+ * Central access point for the backend: files, pictures, videos, jobs and admin.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-  readonly activities = new RestService<Activity>(this.http, '/api/activities');
-  readonly articles = new RestService<Article>(this.http, '/api/articles');
-  readonly todos = new RestService<Todo>(this.http, '/api/todos');
-  readonly goals = new RestService<Goal>(this.http, '/api/goals');
-  readonly memories = new RestService<MemoryItem>(this.http, '/api/memories');
-  readonly notes = new RestService<Note>(this.http, '/api/notes');
-  readonly quotes = new RestService<Quote>(this.http, '/api/quotes');
-  readonly contacts = new RestService<Contact>(this.http, '/api/contacts');
-
   constructor(private http: HttpClient) {}
-
-  /** Available bookmark categories: starter taxonomy plus any already in use. */
-  articleCategories(): Observable<string[]> {
-    return this.http.get<string[]>('/api/articles/categories');
-  }
-
-  // ----- Users (calendar invite picker) -----
-  users(): Observable<UserSummary[]> {
-    return this.http.get<UserSummary[]>('/api/users');
-  }
-
-  // ----- Calendar -----
-  /** The current user's events (organized or invited) overlapping the window. */
-  calendarEvents(fromIso: string, toIso: string): Observable<CalendarEvent[]> {
-    return this.http.get<CalendarEvent[]>('/api/calendar/events', {
-      params: { from: fromIso, to: toIso }
-    });
-  }
-
-  /** Schedules of the given users in the window — for checking conflicts. */
-  calendarSchedule(userIds: number[], fromIso: string, toIso: string): Observable<CalendarEvent[]> {
-    return this.http.get<CalendarEvent[]>('/api/calendar/schedule', {
-      params: { userIds: userIds.join(','), from: fromIso, to: toIso }
-    });
-  }
-
-  createCalendarEvent(body: CalendarEventRequest): Observable<CalendarEvent> {
-    return this.http.post<CalendarEvent>('/api/calendar/events', body);
-  }
-
-  updateCalendarEvent(id: number, body: CalendarEventRequest): Observable<CalendarEvent> {
-    return this.http.put<CalendarEvent>(`/api/calendar/events/${id}`, body);
-  }
-
-  deleteCalendarEvent(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/calendar/events/${id}`);
-  }
 
   // ----- Files -----
   listFiles(): Observable<StoredFile[]> {

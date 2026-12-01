@@ -43,18 +43,9 @@ export class AppComponent {
 
   private baseNav: NavItem[] = [
     { path: '/dashboard', label: 'Dashboard', icon: '🏠' },
-    { path: '/calendar', label: 'Calendar', icon: '📅' },
-    { path: '/activities', label: 'Activities', icon: '📆' },
-    { path: '/bookmarks', label: 'Bookmarks', icon: '🔖' },
-    { path: '/todos', label: 'To-Dos', icon: '✅' },
-    { path: '/goals', label: 'Goals', icon: '🎯' },
-    { path: '/memories', label: 'Memory Store', icon: '📌' },
-    { path: '/notes', label: 'Notes', icon: '📝' },
-    { path: '/quotes', label: 'Quotes', icon: '💬' },
     { path: '/pictures', label: 'Pictures', icon: '🖼️' },
     { path: '/videos', label: 'Videos', icon: '🎬' },
-    { path: '/files', label: 'Files', icon: '📁' },
-    { path: '/contacts', label: 'Contacts', icon: '👥' }
+    { path: '/files', label: 'Files', icon: '📁' }
   ];
 
   logout() {

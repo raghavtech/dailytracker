@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth.service';
@@ -8,7 +8,7 @@ import { AuthService } from '../core/auth.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-  <header><h1>Profile</h1><p class="muted">Manage your account, photo, and browser-extension token.</p></header>
+  <header><h1>Profile</h1><p class="muted">Manage your account and photo.</p></header>
 
   <ng-container *ngIf="user() as u">
     <!-- avatar + identity -->
@@ -63,37 +63,6 @@ import { AuthService } from '../core/auth.service';
       </div>
     </div>
 
-    <!-- install extension -->
-    <div class="card">
-      <h3 style="margin-top:0">Browser extension</h3>
-      <p class="small muted">
-        Save bookmarks with a right-click. Download the extension, load it in your
-        browser, then paste your token (below) into its popup.
-      </p>
-      <a class="dl-btn" href="/dailytracker-extension.zip" download>⬇ Download extension (.zip)</a>
-      <ol class="steps small">
-        <li>Unzip the downloaded file.</li>
-        <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code> / <code>brave://extensions</code>).</li>
-        <li>Turn on <strong>Developer mode</strong> (top-right).</li>
-        <li>Click <strong>Load unpacked</strong> and pick the unzipped folder.</li>
-        <li>Open the extension popup, paste your <strong>API token</strong> (below), and Save settings.</li>
-      </ol>
-      <p class="small muted">Firefox: use <code>about:debugging</code> → This Firefox → Load Temporary Add-on.</p>
-    </div>
-
-    <!-- extension token -->
-    <div class="card">
-      <h3 style="margin-top:0">Browser extension token</h3>
-      <p class="small muted">
-        Paste this into the DailyTracker browser extension (its popup → API token) so
-        right-click "Save to DailyTracker" files bookmarks under your account.
-        Keep it private — anyone with this token can save to your account.
-      </p>
-      <div class="token-row">
-        <code class="token">{{ u.apiToken }}</code>
-        <button class="secondary" (click)="copy(u.apiToken)">{{ copied() ? 'Copied ✓' : 'Copy' }}</button>
-      </div>
-    </div>
   </ng-container>
   `,
   styles: [`
@@ -106,24 +75,13 @@ import { AuthService } from '../core/auth.service';
     .avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
     .who { font-size: 1.2rem; font-weight: 700; }
     .avatar-actions { display: flex; gap: .5rem; margin-top: .5rem; }
-    .token-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-    .token {
-      flex: 1 1 260px; background: var(--surface-alt); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: .55rem .7rem; font-family: monospace; word-break: break-all;
-    }
     .err { color: var(--danger); } .ok { color: var(--success); }
     .small.err, .small.ok { margin: .2rem 0 .4rem; }
-    .dl-btn { display: inline-block; background: var(--primary); color: #fff; text-decoration: none;
-      padding: .5rem .9rem; border-radius: var(--radius); font-weight: 600; }
-    .dl-btn:hover { background: var(--primary-hover); text-decoration: none; }
-    .steps { margin: .7rem 0 .3rem; padding-left: 1.2rem; line-height: 1.6; }
-    .steps code { background: var(--surface-alt); padding: 0 .3rem; border-radius: 4px; }
   `]
 })
 export class ProfileComponent {
   private auth = inject(AuthService);
   readonly user = this.auth.user;
-  readonly copied = signal(false);
 
   // account details form (seeded from current user)
   displayName = this.user()?.displayName ?? '';
@@ -170,13 +128,6 @@ export class ProfileComponent {
     this.auth.removeAvatar().subscribe({
       next: () => { this.avatarErr = false; this.avatarMsg = 'Photo removed.'; },
       error: (e) => { this.avatarErr = true; this.avatarMsg = e?.error?.message || 'Could not remove photo.'; }
-    });
-  }
-
-  copy(token: string) {
-    navigator.clipboard?.writeText(token).then(() => {
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
     });
   }
 }

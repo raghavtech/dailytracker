@@ -4,9 +4,9 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { Todo, Goal, Quote, Activity } from '../core/models';
+import { Picture, StoredFile } from '../core/models';
 
-interface Stat { label: string; value: number; icon: string; link: string; }
+interface Stat { label: string; value: string | number; icon: string; link: string; }
 
 @Component({
   selector: 'app-dashboard',
@@ -20,7 +20,7 @@ interface Stat { label: string; value: number; icon: string; link: string; }
     </a>
     <div>
       <h1>{{ greeting() }}<span *ngIf="user() as u">, {{ u.displayName }}</span></h1>
-      <p class="muted">Your day at a glance.</p>
+      <p class="muted">Your pictures, videos and files at a glance.</p>
     </div>
   </header>
 
@@ -33,41 +33,33 @@ interface Stat { label: string; value: number; icon: string; link: string; }
   </div>
 
   <div class="dash-grid">
-    <div class="card">
-      <h3>🔜 Upcoming tasks</h3>
-      <div *ngIf="upcoming.length === 0" class="muted small">Nothing pending. Nice work!</div>
-      <div *ngFor="let t of upcoming" class="line">
-        <span class="badge" [ngClass]="t.priority.toLowerCase()">{{ t.priority }}</span>
-        <span>{{ t.title }}</span>
-        <span class="muted small" *ngIf="t.targetDate">🎯 {{ t.targetDate }}</span>
+    <div class="card wide">
+      <h3>🖼️ Recent pictures</h3>
+      <div *ngIf="pictures.length === 0" class="muted small">No pictures yet.</div>
+      <div class="thumbs">
+        <a *ngFor="let p of pictures" routerLink="/pictures" class="thumb">
+          <img [src]="api.pictureRawUrl(p.id!)" [alt]="p.caption || p.originalName" loading="lazy">
+        </a>
       </div>
-      <a routerLink="/todos" class="small">View all →</a>
+      <a routerLink="/pictures" class="small">View all →</a>
     </div>
 
     <div class="card">
-      <h3>🎯 Active goals</h3>
-      <div *ngIf="goals.length === 0" class="muted small">No active goals yet.</div>
-      <div *ngFor="let g of goals" class="goal-line">
-        <div class="row-between"><span>{{ g.title }}</span><span class="muted small">{{ g.progress }}%</span></div>
-        <div class="progress"><span [style.width.%]="g.progress"></span></div>
+      <h3>📁 Recent files</h3>
+      <div *ngIf="files.length === 0" class="muted small">No files yet.</div>
+      <div *ngFor="let f of files" class="line">
+        <a [href]="api.fileDownloadUrl(f.id!)" class="name">{{ f.originalName }}</a>
+        <span class="muted small">{{ humanSize(f.size) }}</span>
       </div>
-      <a routerLink="/goals" class="small">View all →</a>
+      <a routerLink="/files" class="small">View all →</a>
     </div>
 
-    <div class="card">
-      <h3>📆 Logged today</h3>
-      <div *ngIf="todayActivities.length === 0" class="muted small">No activities logged today.</div>
-      <div *ngFor="let a of todayActivities" class="line">
-        <span>{{ a.title }}</span>
-        <span class="muted small" *ngIf="a.durationMinutes">⏱ {{ a.durationMinutes }}m</span>
+    <div class="card" *ngIf="albums.length">
+      <h3>📚 Albums</h3>
+      <div *ngFor="let a of albums" class="line">
+        <span class="name">{{ a.name }}</span>
+        <span class="muted small">{{ a.count }} {{ a.kind }}</span>
       </div>
-      <a routerLink="/activities" class="small">View all →</a>
-    </div>
-
-    <div class="card quote-spot" *ngIf="quote">
-      <h3>💬 Quote of the moment</h3>
-      <blockquote>“{{ quote.text }}”</blockquote>
-      <div class="muted small mt">— {{ quote.author || 'Unknown' }}</div>
     </div>
   </div>
   `,
@@ -81,21 +73,23 @@ interface Stat { label: string; value: number; icon: string; link: string; }
     .stat:hover{transform:translateY(-2px);text-decoration:none}
     .stat-icon{font-size:1.4rem}.stat-value{font-size:1.6rem;font-weight:700}
     .dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.85rem}
-    .line{display:flex;align-items:center;gap:.5rem;padding:.35rem 0;border-bottom:1px solid var(--border)}
-    .goal-line{padding:.4rem 0}
-    .quote-spot blockquote{margin:.3rem 0 0;border-left:3px solid var(--primary);padding-left:.75rem;font-size:1.05rem}
+    .wide{grid-column:1/-1}
+    .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.5rem;margin-bottom:.6rem}
+    .thumb{aspect-ratio:1;border-radius:var(--radius);overflow:hidden;background:var(--surface-alt)}
+    .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .line{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.35rem 0;border-bottom:1px solid var(--border)}
+    .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     h3{margin-bottom:.6rem}
   `]
 })
 export class DashboardComponent implements OnInit {
-  private api = inject(ApiService);
+  readonly api = inject(ApiService);
   private auth = inject(AuthService);
   readonly user = this.auth.user;
   stats: Stat[] = [];
-  upcoming: Todo[] = [];
-  goals: Goal[] = [];
-  todayActivities: Activity[] = [];
-  quote?: Quote;
+  pictures: Picture[] = [];
+  files: StoredFile[] = [];
+  albums: { name: string; count: number; kind: string }[] = [];
 
   greeting(): string {
     const h = new Date().getHours();
@@ -104,29 +98,37 @@ export class DashboardComponent implements OnInit {
     return 'Good evening';
   }
 
+  humanSize(bytes?: number) {
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, n = bytes;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
+  }
+
   ngOnInit() {
-    const today = new Date().toISOString().slice(0, 10);
     forkJoin({
-      todos: this.api.todos.list(),
-      goals: this.api.goals.list({ status: 'ACTIVE' }),
-      activities: this.api.activities.list({ date: today }),
-      quotes: this.api.quotes.list(),
-      articles: this.api.articles.list(),
-      memories: this.api.memories.list(),
-      notes: this.api.notes.list(),
-      contacts: this.api.contacts.list()
+      pictures: this.api.pictureOverview(),
+      videos: this.api.videoOverview(),
+      files: this.api.listFiles(),
+      recent: this.api.picturesPage('all', 0, 12)
     }).subscribe(r => {
-      this.upcoming = r.todos.filter(t => t.status !== 'DONE').slice(0, 5);
-      this.goals = r.goals.slice(0, 5);
-      this.todayActivities = r.activities;
-      this.quote = r.quotes.length ? r.quotes[Math.floor(Math.random() * r.quotes.length)] : undefined;
+      this.pictures = r.recent.content;
+      this.files = [...r.files]
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+        .slice(0, 6);
+      this.albums = [
+        ...r.pictures.folders.map(f => ({ name: f.name, count: f.count, kind: 'pictures' })),
+        ...r.videos.folders.map(f => ({ name: f.name, count: f.count, kind: 'videos' }))
+      ].sort((a, b) => b.count - a.count).slice(0, 6);
+      const fileBytes = r.files.reduce((sum, f) => sum + (f.size ?? 0), 0);
       this.stats = [
-        { label: 'Open tasks', value: r.todos.filter(t => t.status !== 'DONE').length, icon: '✅', link: '/todos' },
-        { label: 'Active goals', value: r.goals.length, icon: '🎯', link: '/goals' },
-        { label: 'Bookmarks', value: r.articles.length, icon: '🔖', link: '/bookmarks' },
-        { label: 'Memories', value: r.memories.length, icon: '🧠', link: '/memories' },
-        { label: 'Notes', value: r.notes.length, icon: '📝', link: '/notes' },
-        { label: 'Contacts', value: r.contacts.length, icon: '👥', link: '/contacts' }
+        { label: 'Pictures', value: r.pictures.total, icon: '🖼️', link: '/pictures' },
+        { label: 'Picture albums', value: r.pictures.folders.length, icon: '📚', link: '/pictures' },
+        { label: 'Videos', value: r.videos.total, icon: '🎬', link: '/videos' },
+        { label: 'Video folders', value: r.videos.folders.length, icon: '🗂️', link: '/videos' },
+        { label: 'Files', value: r.files.length, icon: '📁', link: '/files' },
+        { label: 'Files size', value: this.humanSize(fileBytes), icon: '💾', link: '/files' }
       ];
     });
   }

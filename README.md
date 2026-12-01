@@ -1,11 +1,10 @@
 # DailyTracker (lite)
 
-> This `lite` branch is the plain app without Second Brain, Network and Blocking —
-> a ~63 MB jar instead of ~234 MB. The full app lives on the other branches.
+> This `lite` branch is a media-only edition: Dashboard, Pictures, Videos, Files and
+> Admin (plus accounts). It builds a ~63 MB jar instead of ~234 MB. The full app,
+> with every feature, lives on `main`.
 
-Your personal command center — a single place to track daily activities, articles
-you read, short- and long-term to-dos with target dates, goals, a memory store,
-notes, inspirational quotes, pictures, important files, and contacts.
+A private home for your pictures, videos and important files.
 
 - **Backend:** Spring Boot 3 (Java 17) + Spring Data JPA, storing everything in a
   lightweight **SQLite** database.
@@ -16,7 +15,6 @@ notes, inspirational quotes, pictures, important files, and contacts.
 dailytracker/
 ├── backend/     Spring Boot REST API + SQLite
 ├── frontend/    Angular SPA
-├── extension/   Browser extension: right-click to save a link
 └── README.md
 ```
 
@@ -26,18 +24,10 @@ dailytracker/
 |----------------|---------------------------------------------------------------------|
 | Accounts       | Sign up, then edit your name, username, password, and profile photo  |
 | Admin          | Admins list accounts, reset passwords, grant admin, and reclaim disk space |
-| Calendar       | Shared scheduling with recurring events, invites, and a free/busy view |
-| Dashboard      | At-a-glance stats, upcoming tasks, active goals, today's log, a quote |
-| Activities     | Log daily activities with category, date, and duration              |
-| Bookmarks      | Save links you read with source, notes, tags, and favorites         |
-| To-Dos         | Short/long-term tasks with priority, status, and target date        |
-| Goals          | Track progress (0–100%) and status toward a target date             |
-| Memory Store   | Things you don't want to forget; pin the important ones             |
-| Notes          | Free-form notes with tags                                           |
-| Quotes         | Inspirational quotes with author/source and favorites               |
+| Dashboard      | Counts, recent pictures, recent files and your biggest albums       |
 | Pictures       | Upload many at once, organize into folders, view in a prev/next lightbox |
+| Videos         | Upload, organize into folders, stream; converts non-web formats with ffmpeg |
 | Files          | Upload important documents; download any time                       |
-| Contacts       | People & connections with search                                    |
 
 ## Prerequisites
 
@@ -74,14 +64,13 @@ configure.
 
 DailyTracker is multi-user: every family member signs up with a **username and
 password** (any simple word or number — no complexity rules) and gets their own
-private dashboard, activities, bookmarks, todos, goals, memory, notes, quotes,
-pictures, files, and contacts. Auth is **session-cookie based** (Spring Security +
+private dashboard, pictures, videos and files. Auth is **session-cookie based** (Spring Security +
 BCrypt); one user can never see another's data.
 
 > [!IMPORTANT]
 > **The first account to sign up claims all pre-existing data.** When you turn on
 > multi-user for the first time, the original single-user rows (your current
-> bookmarks, todos, etc.) have no owner. Whoever signs up **first** inherits them —
+> pictures and files) have no owner. Whoever signs up **first** inherits them —
 > so create **your own** account first, then have family members sign up.
 
 Endpoints: `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`,
@@ -118,71 +107,24 @@ shows on the dashboard and in the sidebar. Backed by `PUT /api/profile`,
 `PUT /api/profile/password`, `POST/DELETE /api/profile/avatar`, and the photo is
 served from `GET /api/users/{id}/avatar`.
 
-## Shared calendar
-
-The **Calendar** page is Outlook-style scheduling. Each person keeps their own
-schedule; when planning a family event you **invite** other members and click
-**View everyone's schedule** to open a scheduling assistant: a per-member timeline
-of everyone's events, suggested **times when everyone is free**, and live conflict
-flagging for your proposed slot.
-
-Events can **repeat** — daily, weekly, monthly, or yearly, with an optional end
-date. Only the master event is stored; occurrences are expanded on the fly, and
-editing or deleting a repeating event applies to the whole series.
-
-Backed by `/api/calendar/events`, `/api/calendar/schedule`, and `/api/users`.
-
-## Save links from your browser (extension)
-
-The `extension/` folder is a browser extension that adds a **right-click → "Save to
-DailyTracker"** menu on any page or link, plus a toolbar button to save the current
-tab. Saved links land in **Bookmarks** (title auto-derived from the URL when
-none is available).
-
-Quick install (Chrome / Edge / Brave):
-
-1. In the app, open **Profile** (bottom of the sidebar) → **Browser extension** →
-   **Download extension (.zip)** and unzip it. (Or load the `extension/` folder
-   directly from this repo.)
-2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**,
-   and select the unzipped folder.
-3. Copy your **API token** from the same Profile page and paste it into the
-   extension popup so saves land under your account. Because the app requires
-   login, the extension can't save without this token.
-
-See [`extension/README.md`](extension/README.md) for Firefox steps and configuration.
-
 ## REST API
 
 All endpoints are under `/api`. Standard CRUD unless noted.
 
 All `/api/**` endpoints (except `/api/auth/signup` and `/api/auth/login`) require
-an authenticated session cookie, or an `X-DT-Token: <apiToken>` header (used by the
-browser extension).
+an authenticated session cookie, or an `X-DT-Token: <apiToken>` header (handy for scripts).
 
-| Resource   | Base path        | Notes                                              |
-|------------|------------------|----------------------------------------------------|
+| Resource   | Base path        |------------|------------------|----------------------------------------------------|
 | Auth       | `/api/auth`      | `signup`, `login`, `logout`, `me`                  |
-| Users      | `/api/users`     | Family members (for calendar invites)              |
 | Admin      | `/api/admin`     | `GET users`; `PUT users/{id}/password`, `PUT users/{id}/role`, `DELETE users/{id}/storage/{files\|pictures\|videos\|all}` — ADMIN only |
-| Calendar   | `/api/calendar`  | `events`, `schedule?userIds=`, event CRUD          |
-| Activities | `/api/activities`| `?date=YYYY-MM-DD` filter                          |
-| Bookmarks  | `/api/articles`  | `?favorites=true` filter (endpoint keeps its name) |
-| To-Dos     | `/api/todos`     | `?horizon=SHORT_TERM\|LONG_TERM`, `?status=…`      |
-| Goals      | `/api/goals`     | `?status=ACTIVE\|ACHIEVED\|PAUSED\|DROPPED`        |
-| Memories   | `/api/memories`  |                                                    |
-| Notes      | `/api/notes`     |                                                    |
-| Quotes     | `/api/quotes`    | `?favorites=true` filter                           |
-| Contacts   | `/api/contacts`  |                                                    |
 | Files      | `/api/files`     | `POST` multipart upload; `GET /{id}/download`      |
 | Pictures   | `/api/pictures`  | `POST` multipart upload; `GET /{id}/raw` (inline)  |
+| Videos     | `/api/videos`    | `POST` multipart upload; `GET /{id}/stream`        |
 
 Example:
 
 ```bash
-curl -X POST http://localhost:8080/api/todos \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Ship v1","horizon":"SHORT_TERM","priority":"HIGH","targetDate":"2026-08-20"}'
+curl -b cookies.txt http://localhost:8080/api/pictures/overview
 ```
 
 ## Configuration
@@ -197,7 +139,6 @@ be overridden with environment variables:
 | `DT_PICTURES_PATH`       | `./data/pictures`        | Uploaded pictures directory    |
 | `DT_AVATARS_PATH`        | `./data/avatars`         | Profile photo directory        |
 | `DT_ADMIN_USERNAME`      | `raghav`                 | Account granted ADMIN on startup |
-| `dailytracker.seed.enabled` | `true`                | Seed sample data into empty tables |
 
 ## Production build (single self-contained jar)
 
@@ -229,7 +170,7 @@ java -jar target/dailytracker-backend-1.0.0.jar
 
 The profile uses the `frontend-maven-plugin` to install a local Node, run
 `npm install` + `npm run build` in `../frontend`, and copy `dist/frontend/browser`
-into the jar. A `SpaForwardController` forwards client-side routes (e.g. `/todos`)
+into the jar. A `SpaForwardController` forwards client-side routes (e.g. `/pictures`)
 to `index.html` so browser refreshes work. No proxy is needed in this mode — the
 SPA and API share one origin.
 
