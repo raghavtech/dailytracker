@@ -1,8 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { UploadService } from './core/upload.service';
 import { VideoUploadService } from './core/video-upload.service';
@@ -39,18 +37,12 @@ export class AppComponent {
     try { localStorage.setItem(NAV_COLLAPSED_KEY, String(collapsed)); } catch { /* storage unavailable */ }
   }
 
-  /** Immersive pages (the Second Brain) use the full content area with no padding or max width. */
-  readonly fullBleed = toSignal(this.router.events.pipe(
-    filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-    map(e => e.urlAfterRedirects.startsWith('/brain'))), { initialValue: false });
-
   /** Sidebar links; the Admin entry only appears for administrators. */
   readonly nav = computed<NavItem[]>(() =>
     this.auth.isAdmin() ? [...this.baseNav, { path: '/admin', label: 'Admin', icon: '🛡️' }] : this.baseNav);
 
   private baseNav: NavItem[] = [
     { path: '/dashboard', label: 'Dashboard', icon: '🏠' },
-    { path: '/brain', label: 'Second Brain', icon: '🧠' },
     { path: '/calendar', label: 'Calendar', icon: '📅' },
     { path: '/activities', label: 'Activities', icon: '📆' },
     { path: '/bookmarks', label: 'Bookmarks', icon: '🔖' },
@@ -62,9 +54,7 @@ export class AppComponent {
     { path: '/pictures', label: 'Pictures', icon: '🖼️' },
     { path: '/videos', label: 'Videos', icon: '🎬' },
     { path: '/files', label: 'Files', icon: '📁' },
-    { path: '/contacts', label: 'Contacts', icon: '👥' },
-    { path: '/network', label: 'Network', icon: '🌐' },
-    { path: '/blocking', label: 'Blocking', icon: '🚫' }
+    { path: '/contacts', label: 'Contacts', icon: '👥' }
   ];
 
   logout() {

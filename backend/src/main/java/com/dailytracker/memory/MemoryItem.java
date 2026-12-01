@@ -1,12 +1,8 @@
 package com.dailytracker.memory;
 
-import com.dailytracker.brain.BrainSource;
-import com.dailytracker.brain.BrainSourceListener;
-import com.dailytracker.brain.BrainSourceType;
 import com.dailytracker.common.OwnedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 
@@ -14,9 +10,8 @@ import jakarta.validation.constraints.NotBlank;
  * Something the user wants to remember and not forget.
  */
 @Entity
-@EntityListeners(BrainSourceListener.class)
 @Table(name = "memory_items")
-public class MemoryItem extends OwnedEntity implements BrainSource {
+public class MemoryItem extends OwnedEntity {
 
     @NotBlank
     private String title;
@@ -60,20 +55,4 @@ public class MemoryItem extends OwnedEntity implements BrainSource {
     public void setPinned(boolean pinned) {
         this.pinned = pinned;
     }
-
-    // ----- Second Brain -----
-    @Override
-    public BrainSourceType brainType() { return BrainSourceType.MEMORY; }
-
-    @Override
-    public String brainTitle() { return title; }
-
-    @Override
-    public String brainText() { return content; }
-
-    @Override
-    public String brainTags() { return tags; }
-
-    @Override
-    public double brainSalience() { return pinned ? 0.7 : 0.4; }
 }

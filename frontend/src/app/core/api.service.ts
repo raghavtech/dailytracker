@@ -4,8 +4,8 @@ import { Observable } from 'rxjs';
 import { RestService } from './rest.service';
 import {
   Activity, Article, Todo, Goal, MemoryItem, Note, Quote, Contact, StoredFile, Picture, PictureFolder,
-  Page, PictureOverview, Video, VideoFolder, VideoOverview, Job, NetworkScan,
-  Blocklist, DeviceBlock, DnsStatus, UserSummary, CalendarEvent, CalendarEventRequest,
+  Page, PictureOverview, Video, VideoFolder, VideoOverview, Job,
+  UserSummary, CalendarEvent, CalendarEventRequest,
   AdminUser, PurgeResult, PurgeScope, Role
 } from './models';
 
@@ -195,52 +195,6 @@ export class ApiService {
 
   deleteVideoFolder(id: number): Observable<void> {
     return this.http.delete<void>(`/api/video-folders/${id}`);
-  }
-
-  // ----- Network -----
-  networkDevices(): Observable<NetworkScan> {
-    return this.http.get<NetworkScan>('/api/network/devices');
-  }
-
-  scanNetwork(): Observable<NetworkScan> {
-    return this.http.post<NetworkScan>('/api/network/scan', {});
-  }
-
-  setDeviceLabel(mac: string, label: string): Observable<NetworkScan> {
-    return this.http.put<NetworkScan>('/api/network/label', { mac, label });
-  }
-
-  // ----- Website blocking (DNS) -----
-  blocklists(): Observable<Blocklist[]> {
-    return this.http.get<Blocklist[]>('/api/blocklists');
-  }
-  createBlocklist(name: string, domains: string): Observable<Blocklist> {
-    return this.http.post<Blocklist>('/api/blocklists', { name, domains });
-  }
-  updateBlocklist(id: number, name: string, domains: string): Observable<Blocklist> {
-    return this.http.put<Blocklist>(`/api/blocklists/${id}`, { name, domains });
-  }
-  deleteBlocklist(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/blocklists/${id}`);
-  }
-
-  dnsStatus(): Observable<DnsStatus> {
-    return this.http.get<DnsStatus>('/api/dns/status');
-  }
-  dnsStart(): Observable<DnsStatus> {
-    return this.http.post<DnsStatus>('/api/dns/start', {});
-  }
-  dnsStop(): Observable<DnsStatus> {
-    return this.http.post<DnsStatus>('/api/dns/stop', {});
-  }
-  dnsAssignments(): Observable<DeviceBlock[]> {
-    return this.http.get<DeviceBlock[]>('/api/dns/assignments');
-  }
-  dnsAssign(mac: string, blocklistId: number): Observable<DeviceBlock[]> {
-    return this.http.post<DeviceBlock[]>('/api/dns/assign', { mac, blocklistId });
-  }
-  dnsUnassign(mac: string, blocklistId: number): Observable<DeviceBlock[]> {
-    return this.http.delete<DeviceBlock[]>('/api/dns/assign', { params: { mac, blocklistId: String(blocklistId) } });
   }
 
   // ----- Background jobs -----

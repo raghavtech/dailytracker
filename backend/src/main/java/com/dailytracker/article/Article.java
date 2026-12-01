@@ -1,12 +1,8 @@
 package com.dailytracker.article;
 
-import com.dailytracker.brain.BrainSource;
-import com.dailytracker.brain.BrainSourceListener;
-import com.dailytracker.brain.BrainSourceType;
 import com.dailytracker.common.OwnedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 
@@ -16,9 +12,8 @@ import java.time.LocalDate;
  * An interesting article the user read, with a link and personal notes.
  */
 @Entity
-@EntityListeners(BrainSourceListener.class)
 @Table(name = "articles")
-public class Article extends OwnedEntity implements BrainSource {
+public class Article extends OwnedEntity {
 
     /** Optional — the API derives a readable title from the URL when this is blank. */
     private String title;
@@ -104,23 +99,4 @@ public class Article extends OwnedEntity implements BrainSource {
     public void setFavorite(boolean favorite) {
         this.favorite = favorite;
     }
-
-    // ----- Second Brain -----
-    @Override
-    public BrainSourceType brainType() { return BrainSourceType.ARTICLE; }
-
-    @Override
-    public String brainTitle() { return title == null || title.isBlank() ? url : title; }
-
-    @Override
-    public String brainText() {
-        return BrainSource.join(notes, category == null ? null : "Shelf: " + category,
-                source == null ? null : "Source: " + source, url);
-    }
-
-    @Override
-    public String brainTags() { return tags; }
-
-    @Override
-    public double brainSalience() { return favorite ? 0.55 : 0.3; }
 }

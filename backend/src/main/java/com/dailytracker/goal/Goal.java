@@ -1,12 +1,8 @@
 package com.dailytracker.goal;
 
-import com.dailytracker.brain.BrainSource;
-import com.dailytracker.brain.BrainSourceListener;
-import com.dailytracker.brain.BrainSourceType;
 import com.dailytracker.common.OwnedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
@@ -20,9 +16,8 @@ import java.time.LocalDate;
  * A personal goal with a target date and progress tracking.
  */
 @Entity
-@EntityListeners(BrainSourceListener.class)
 @Table(name = "goals")
-public class Goal extends OwnedEntity implements BrainSource {
+public class Goal extends OwnedEntity {
 
     public enum Status { ACTIVE, ACHIEVED, PAUSED, DROPPED }
 
@@ -90,24 +85,4 @@ public class Goal extends OwnedEntity implements BrainSource {
     public void setStatus(Status status) {
         this.status = status;
     }
-
-    // ----- Second Brain -----
-    @Override
-    public BrainSourceType brainType() { return BrainSourceType.GOAL; }
-
-    @Override
-    public String brainTitle() { return title; }
-
-    @Override
-    public String brainText() {
-        return BrainSource.join(description, category == null ? null : "Area: " + category,
-                "Status: " + status + " · " + progress + "% done"
-                        + (targetDate == null ? "" : " · target " + targetDate));
-    }
-
-    @Override
-    public String brainTags() { return category; }
-
-    @Override
-    public double brainSalience() { return status == Status.ACTIVE ? 0.65 : 0.35; }
 }

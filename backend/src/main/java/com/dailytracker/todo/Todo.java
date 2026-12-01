@@ -1,12 +1,8 @@
 package com.dailytracker.todo;
 
-import com.dailytracker.brain.BrainSource;
-import com.dailytracker.brain.BrainSourceListener;
-import com.dailytracker.brain.BrainSourceType;
 import com.dailytracker.common.OwnedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
@@ -19,9 +15,8 @@ import java.time.LocalDate;
  * A task to complete, either short-term or longer-term, with an optional target date.
  */
 @Entity
-@EntityListeners(BrainSourceListener.class)
 @Table(name = "todos")
-public class Todo extends OwnedEntity implements BrainSource {
+public class Todo extends OwnedEntity {
 
     public enum Horizon { SHORT_TERM, LONG_TERM }
 
@@ -102,27 +97,5 @@ public class Todo extends OwnedEntity implements BrainSource {
 
     public void setCompletedAt(Instant completedAt) {
         this.completedAt = completedAt;
-    }
-
-    // ----- Second Brain -----
-    @Override
-    public BrainSourceType brainType() { return BrainSourceType.TODO; }
-
-    @Override
-    public String brainTitle() { return title; }
-
-    @Override
-    public String brainText() {
-        return BrainSource.join(description, status + " · " + priority + " priority"
-                + (targetDate == null ? "" : " · due " + targetDate));
-    }
-
-    @Override
-    public String brainTags() { return null; }
-
-    @Override
-    public double brainSalience() {
-        if (status == Status.DONE) return 0.2;
-        return priority == Priority.HIGH ? 0.6 : priority == Priority.MEDIUM ? 0.45 : 0.3;
     }
 }

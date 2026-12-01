@@ -15,7 +15,6 @@ export const routes: Routes = [
   { path: 'articles', redirectTo: 'bookmarks', pathMatch: 'full' },
   { path: 'todos', canActivate: [authGuard], loadComponent: () => import('./features/todos.component').then(m => m.TodosComponent) },
   { path: 'goals', canActivate: [authGuard], loadComponent: () => import('./features/goals.component').then(m => m.GoalsComponent) },
-  { path: 'brain', canActivate: [authGuard], loadComponent: () => import('./features/brain/brain.component').then(m => m.BrainComponent) },
   { path: 'memories', canActivate: [authGuard], loadComponent: () => import('./features/memories.component').then(m => m.MemoriesComponent) },
   { path: 'notes', canActivate: [authGuard], loadComponent: () => import('./features/notes.component').then(m => m.NotesComponent) },
   { path: 'quotes', canActivate: [authGuard], loadComponent: () => import('./features/quotes.component').then(m => m.QuotesComponent) },
@@ -23,8 +22,6 @@ export const routes: Routes = [
   { path: 'videos', canActivate: [authGuard], loadComponent: () => import('./features/videos.component').then(m => m.VideosComponent) },
   { path: 'files', canActivate: [authGuard], loadComponent: () => import('./features/files.component').then(m => m.FilesComponent) },
   { path: 'contacts', canActivate: [authGuard], loadComponent: () => import('./features/contacts.component').then(m => m.ContactsComponent) },
-  { path: 'network', canActivate: [authGuard], loadComponent: () => import('./features/network.component').then(m => m.NetworkComponent) },
-  { path: 'blocking', canActivate: [authGuard], loadComponent: () => import('./features/blocking.component').then(m => m.BlockingComponent) },
   { path: 'admin', canActivate: [authGuard, adminGuard], loadComponent: () => import('./features/admin.component').then(m => m.AdminComponent) },
   { path: 'profile', canActivate: [authGuard], loadComponent: () => import('./features/profile.component').then(m => m.ProfileComponent) },
   { path: '**', redirectTo: 'dashboard' }

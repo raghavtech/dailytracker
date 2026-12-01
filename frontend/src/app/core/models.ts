@@ -232,42 +232,6 @@ export interface VideoOverview {
   folders: { id: number; name: string; count: number }[];
 }
 
-/** A device discovered on the local network. */
-export interface NetworkDevice {
-  ip: string;
-  mac?: string | null;
-  hostname?: string | null;
-  vendor?: string | null;
-  label?: string | null;
-  online: boolean;
-  thisComputer: boolean;
-}
-
-export interface NetworkScan {
-  devices: NetworkDevice[];
-  scannedAt?: string | null;
-}
-
-export interface Blocklist extends BaseEntity {
-  name: string;
-  domains?: string;
-}
-
-export interface DeviceBlock {
-  id?: number;
-  mac: string;
-  blocklistId: number;
-}
-
-export interface DnsStatus {
-  running: boolean;
-  port: number;
-  upstream: string;
-  lastError?: string | null;
-  blocked: number;
-  allowed: number;
-}
-
 /** A background job (e.g. a large delete) the client polls for progress. */
 export interface Job {
   id: string;
