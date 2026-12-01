@@ -154,12 +154,12 @@ const PAGE_SIZE = 10;
   <!-- Player -->
   <div class="lightbox" *ngIf="viewing() as v" (click)="closeView()">
     <button class="lightbox-close" (click)="closeView()" aria-label="Close">✕</button>
-    <button class="nav prev" *ngIf="items.length > 1" (click)="prev($event)" aria-label="Previous">‹</button>
+    <button class="nav prev" *ngIf="totalElements > 1" (click)="prev($event)" aria-label="Previous">‹</button>
     <video [src]="api.videoStreamUrl(v.id!)" controls autoplay (click)="$event.stopPropagation()"></video>
-    <button class="nav next" *ngIf="items.length > 1" (click)="next($event)" aria-label="Next">›</button>
+    <button class="nav next" *ngIf="totalElements > 1" (click)="next($event)" aria-label="Next">›</button>
     <div class="lightbox-caption" (click)="$event.stopPropagation()">
       <span *ngIf="v.caption || v.originalName">{{ v.caption || v.originalName }}</span>
-      <span class="counter"> · {{ viewingIndex! + 1 }} / {{ items.length }} on this page</span>
+      <span class="counter"> · {{ viewingPosition() }} / {{ totalElements }}</span>
     </div>
   </div>
   `,
@@ -304,11 +304,12 @@ export class VideosComponent implements OnInit, OnDestroy {
   }
   back() { this.view = 'folders'; this.exitSelect(); this.loadOverview(); }
 
-  go(page: number) {
+  go(page: number, then?: () => void) {
     this.api.videosPage(this.selected, page, this.size).subscribe(pg => {
-      if (pg.content.length === 0 && page > 0) { this.go(page - 1); return; }
+      if (pg.content.length === 0 && page > 0) { this.go(page - 1, then); return; }
       this.items = pg.content; this.page = pg.page;
       this.totalPages = pg.totalPages; this.totalElements = pg.totalElements;
+      then?.();
     });
   }
   reloadCurrent() { this.go(this.page); }
@@ -422,15 +423,29 @@ export class VideosComponent implements OnInit, OnDestroy {
   viewing(): Video | null { return this.viewingIndex == null ? null : this.items[this.viewingIndex] ?? null; }
   open(i: number) { this.viewingIndex = i; }
   closeView() { this.viewingIndex = null; }
-  next(e?: Event) {
-    e?.stopPropagation();
-    if (this.viewingIndex == null || this.items.length === 0) return;
-    this.viewingIndex = (this.viewingIndex + 1) % this.items.length;
-  }
-  prev(e?: Event) {
-    e?.stopPropagation();
-    if (this.viewingIndex == null || this.items.length === 0) return;
-    this.viewingIndex = (this.viewingIndex - 1 + this.items.length) % this.items.length;
+  /** Position of the open video across all pages (1-based). */
+  viewingPosition(): number { return this.page * this.size + (this.viewingIndex ?? 0) + 1; }
+
+  /** Step through every video in the current view, loading the next/previous page at the edges. */
+  next(e?: Event) { e?.stopPropagation(); this.step(1); }
+  prev(e?: Event) { e?.stopPropagation(); this.step(-1); }
+
+  private stepping = false;
+  private step(dir: 1 | -1) {
+    if (this.viewingIndex == null || this.items.length === 0 || this.stepping) return;
+    const target = this.viewingIndex + dir;
+    if (target >= 0 && target < this.items.length) { this.viewingIndex = target; return; }
+    if (this.totalPages <= 1) {                 // a single page: just wrap around it
+      this.viewingIndex = (target + this.items.length) % this.items.length;
+      return;
+    }
+    const page = (this.page + dir + this.totalPages) % this.totalPages;
+    this.stepping = true;
+    this.go(page, () => {
+      this.stepping = false;
+      if (this.viewingIndex == null) return;     // closed while loading
+      this.viewingIndex = dir === 1 ? 0 : this.items.length - 1;
+    });
   }
 
   @HostListener('document:keydown.escape') onEscape() { this.closeView(); }
