@@ -61,6 +61,30 @@ const UNCATEGORIZED = 'Uncategorized';
     <button class="chip" [class.active]="!activeCategory" (click)="activeCategory = null">All topics</button>
     <button *ngFor="let c of categoriesInView()" class="chip" [class.active]="activeCategory === c"
             (click)="toggleCategory(c)">{{ c }} ({{ countInCategory(c) }})</button>
+    <button class="chip chip-add" (click)="managingCategories = !managingCategories">
+      {{ managingCategories ? 'Done' : '+ Categories' }}
+    </button>
+  </div>
+
+  <!-- category manager: create categories ahead of use (they also show up in the extension's menu) -->
+  <div class="card" *ngIf="managingCategories">
+    <div class="form-row">
+      <div class="field" style="flex: 2 1 240px;">
+        <label>New category</label>
+        <input [(ngModel)]="newCategory" placeholder="e.g. Distributed Training" maxlength="100"
+               (keyup.enter)="addCategory()">
+      </div>
+      <button (click)="addCategory()" [disabled]="!newCategory.trim()">Add category</button>
+    </div>
+    <p *ngIf="categoryError" class="small error-text">{{ categoryError }}</p>
+    <div class="small muted mt">Your categories</div>
+    <div class="chips mt" *ngIf="mine.length; else noMine">
+      <span *ngFor="let c of mine" class="chip chip-owned">
+        {{ c }} <span class="muted">({{ totalInCategory(c) }})</span>
+        <button class="chip-x" (click)="removeCategory(c)" [attr.aria-label]="'Remove ' + c" title="Remove">✕</button>
+      </span>
+    </div>
+    <ng-template #noMine><p class="small muted">None yet — the starter topics are always available.</p></ng-template>
   </div>
 
   <div *ngIf="baseFiltered().length === 0" class="empty">
@@ -102,6 +126,11 @@ const UNCATEGORIZED = 'Uncategorized';
     .chip{background:var(--surface-alt);color:var(--text);border:1px solid var(--border);
           border-radius:999px;padding:.3rem .7rem;font-size:.8rem;font-weight:600}
     .chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .chip-add{border-style:dashed;color:var(--primary)}
+    .chip-owned{display:inline-flex;align-items:center;gap:.3rem}
+    .chip-x{background:none;border:none;color:var(--text);padding:0 .1rem;font-size:.75rem;cursor:pointer;opacity:.6}
+    .chip-x:hover{opacity:1;color:var(--danger)}
+    .error-text{color:var(--danger)}
     .cat-group{margin-bottom:1.25rem}
     .cat-head{margin:.25rem 0 .6rem;padding-bottom:.35rem;border-bottom:2px solid var(--border);font-size:1rem}
     .tag{margin-right:.3rem}
@@ -120,6 +149,11 @@ export class ArticlesComponent implements OnInit {
   editingId: number | null = null;
   // Starter taxonomy plus any categories already in use, served by the backend.
   suggested: string[] = [];
+  // The user's own categories (created or in use, excluding the starter set).
+  mine: string[] = [];
+  managingCategories = false;
+  newCategory = '';
+  categoryError = '';
 
   get favCount() { return this.items.filter(a => a.favorite).length; }
 
@@ -127,7 +161,42 @@ export class ArticlesComponent implements OnInit {
   blank(): Article { return { title: '', url: '', readDate: new Date().toISOString().slice(0, 10), favorite: false }; }
   load() {
     this.api.articles.list().subscribe(d => this.items = d);
+    this.loadCategories();
+  }
+  loadCategories() {
     this.api.articleCategories().subscribe(c => this.suggested = c);
+    this.api.myArticleCategories().subscribe(c => this.mine = c);
+  }
+
+  // ----- category management -----
+  addCategory() {
+    const name = this.newCategory.trim();
+    if (!name) return;
+    this.categoryError = '';
+    this.api.addArticleCategory(name).subscribe({
+      next: () => { this.newCategory = ''; this.loadCategories(); },
+      error: e => this.categoryError = e?.error?.message || 'Could not add the category.'
+    });
+  }
+  removeCategory(name: string) {
+    const n = this.totalInCategory(name);
+    const msg = n
+      ? `Remove "${name}"? Its ${n} bookmark${n === 1 ? '' : 's'} will become Uncategorized.`
+      : `Remove "${name}"?`;
+    if (!confirm(msg)) return;
+    this.categoryError = '';
+    this.api.removeArticleCategory(name).subscribe({
+      next: () => {
+        if (this.activeCategory?.toLowerCase() === name.toLowerCase()) this.activeCategory = null;
+        this.load();
+      },
+      error: e => this.categoryError = e?.error?.message || 'Could not remove the category.'
+    });
+  }
+  /** Bookmarks under a category across everything (ignoring the current filters). */
+  totalInCategory(cat: string): number {
+    const c = cat.toLowerCase();
+    return this.items.filter(a => (a.category || '').trim().toLowerCase() === c).length;
   }
 
   // ----- filtering pipeline -----
@@ -170,7 +239,7 @@ export class ArticlesComponent implements OnInit {
   }
   countInCategory(cat: string): number { return this.itemsInCategory(cat).length; }
 
-  /** Category suggestions for the datalist: the starter set plus any already in use. */
+  /** Category suggestions for the datalist: the starter set, created ones, and any already in use. */
   categoryOptions(): string[] {
     const used = this.items.map(a => (a.category || '').trim()).filter(Boolean);
     return [...new Set([...this.suggested, ...used])];

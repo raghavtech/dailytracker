@@ -31,6 +31,21 @@ export class ApiService {
     return this.http.get<string[]>('/api/articles/categories');
   }
 
+  /** Just the user's own bookmark categories (created or in use) — the removable ones. */
+  myArticleCategories(): Observable<string[]> {
+    return this.http.get<string[]>('/api/articles/categories/mine');
+  }
+
+  /** Creates a bookmark category; returns the full updated list. */
+  addArticleCategory(name: string): Observable<string[]> {
+    return this.http.post<string[]>('/api/articles/categories', { name });
+  }
+
+  /** Removes one of the user's categories; its bookmarks become uncategorized. Returns the updated list. */
+  removeArticleCategory(name: string): Observable<string[]> {
+    return this.http.delete<string[]>('/api/articles/categories', { params: { name } });
+  }
+
   // ----- Users (calendar invite picker) -----
   users(): Observable<UserSummary[]> {
     return this.http.get<UserSummary[]>('/api/users');

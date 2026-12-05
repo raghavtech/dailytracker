@@ -17,6 +17,8 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
 
     Optional<Article> findFirstByOwnerAndUrl(User owner, String url);
 
+    List<Article> findByOwnerAndCategoryIgnoreCase(User owner, String category);
+
     /** Distinct, non-blank categories used on this owner's bookmarks, alphabetically. */
     @Query("select distinct a.category from Article a where a.owner = :owner "
             + "and a.category is not null and a.category <> '' order by a.category")
