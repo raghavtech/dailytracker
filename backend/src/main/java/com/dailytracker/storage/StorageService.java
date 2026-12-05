@@ -12,7 +12,6 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 /**
@@ -37,7 +36,9 @@ public class StorageService {
             if (!target.startsWith(base)) {
                 throw new IllegalArgumentException("Resolved path escapes storage directory");
             }
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            // transferTo moves Tomcat's spooled temp file when it can (same volume), so a
+            // multi-GB upload isn't copied a second time and doesn't need twice the disk space.
+            file.transferTo(target);
             return storedName;
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to store file " + original, e);
